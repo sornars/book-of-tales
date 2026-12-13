@@ -31,7 +31,7 @@ function excludeLocalTalesPlugin(): Plugin {
 }
 
 export default defineConfig({
-  base: '/',
+  base: './',
   plugins: [
     excludeLocalTalesPlugin(),
     react(),
@@ -49,6 +49,8 @@ export default defineConfig({
         theme_color: '#7c1d26',
         background_color: '#f6f0e2',
         display: 'standalone',
+        start_url: './',
+        scope: './',
         icons: [
           {
             src: 'icon.svg',

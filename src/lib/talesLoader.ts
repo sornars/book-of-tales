@@ -144,7 +144,7 @@ export async function loadCodexWithOrigin(): Promise<LoadedCodex> {
   }
 
   try {
-    const res = await fetch('/tales.json', { cache: 'no-cache' });
+    const res = await fetch('./tales.json', { cache: 'no-cache' });
     if (res.ok) {
       const data = validateTalesDataset(await res.json());
       return { dataset: data, origin: 'local-file' };

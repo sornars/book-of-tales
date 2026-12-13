@@ -59,15 +59,27 @@ jobs:
     if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: Download Future King dist artifact
         uses: actions/download-artifact@v4
         with:
           name: futureking-dist
           path: dist
 
-      - name: Deploy Future King to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=futureking
+      - name: Install Wrangler
+        run: npm install -g wrangler@4
+
+      - name: Ensure Cloudflare Pages project exists and deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          PROJECTS=$(wrangler pages project list)
+          if ! printf '%s\n' "$PROJECTS" | grep -qE '(^|[│[:space:]])futureking([│[:space:]]|$)'; then
+            wrangler pages project create futureking --production-branch=master
+          fi
+          wrangler pages deploy dist --project-name=futureking --branch=master

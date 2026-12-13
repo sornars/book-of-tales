@@ -52,10 +52,11 @@ uv run python pipeline/core/run_pipeline.py --game arthurian --start 2 --end 5 -
 Production builds automatically exclude any local `apps/*/public/tales.json` and `matrices.json` from `dist/` and from the PWA service worker precache so copyrighted prose is never published.
 
 1. **GitHub Actions → Cloudflare Pages**:
-   - Pushing to `master` triggers [.github/workflows/deploy.yml](.github/workflows/deploy.yml), which typechecks, tests, builds all apps, verifies `apps/futureking/dist/tales.json` is absent, and deploys `apps/futureking/dist` to the `futureking` Cloudflare Pages project via `cloudflare/wrangler-action`.
-   - Required GitHub repository secrets: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-2. **DNS Setup (one-time per subdomain)**:
-   - Add a `CNAME` record for `futureking` pointing to `futureking.pages.dev` (and later `scheherazade` → `scheherazade.pages.dev`) in Cloudflare DNS.
+   - Pushing to `master` triggers [.github/workflows/deploy.yml](.github/workflows/deploy.yml), which typechecks, tests, builds all apps, verifies `apps/futureking/dist/tales.json` is absent, auto-creates the `futureking` Cloudflare Pages project if needed, and deploys `apps/futureking/dist` via `wrangler pages deploy`.
+   - Required GitHub repository secrets: `CLOUDFLARE_API_TOKEN` (with **Cloudflare Pages: Edit**) and `CLOUDFLARE_ACCOUNT_ID`.
+2. **DNS Setup (one-time per subdomain, works with external DNS like Fastmail)**:
+   - In Cloudflare (**Workers & Pages** → `futureking` → **Custom domains**), add `futureking.sornars.com` (and later `scheherazade.sornars.com` on `scheherazade`).
+   - At your DNS provider (e.g., Fastmail DNS), keep your existing nameservers and add a `CNAME` record for `futureking.sornars.com` pointing to `futureking.pages.dev` (and later `scheherazade.sornars.com` → `scheherazade.pages.dev`).
 3. **Importing Your Codex on Any Device**:
    - Open `https://futureking.sornars.com`, tap the codex pill (`Sample Codex`) in the header, and select your local `tales.json`.
 

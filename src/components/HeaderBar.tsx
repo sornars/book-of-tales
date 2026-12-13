@@ -1,8 +1,10 @@
-import { Bookmark, History, Moon, Sun, Type } from 'lucide-react';
+import { Bookmark, Database, History, Moon, Sun, Type } from 'lucide-react';
+import type { CodexOrigin } from '../lib/talesLoader';
 import type { FontScale, TalesDataset, ThemeMode } from '../types/tale';
 
 interface HeaderBarProps {
   dataset: TalesDataset;
+  codexOrigin: CodexOrigin;
   theme: ThemeMode;
   onToggleTheme: () => void;
   fontScale: FontScale;
@@ -11,6 +13,7 @@ interface HeaderBarProps {
   historyCount: number;
   onOpenBookmarks: () => void;
   onOpenHistory: () => void;
+  onOpenCodexManager: () => void;
 }
 
 const FONT_LABELS: Record<FontScale, string> = {
@@ -21,6 +24,7 @@ const FONT_LABELS: Record<FontScale, string> = {
 
 export function HeaderBar({
   dataset,
+  codexOrigin,
   theme,
   onToggleTheme,
   fontScale,
@@ -29,8 +33,15 @@ export function HeaderBar({
   historyCount,
   onOpenBookmarks,
   onOpenHistory,
+  onOpenCodexManager,
 }: HeaderBarProps) {
-  const isFull = dataset.meta.source === 'extracted';
+  const isFull = codexOrigin !== 'sample' || dataset.meta.source === 'extracted';
+  const originLabel =
+    codexOrigin === 'indexeddb'
+      ? `Imported · ${dataset.meta.entryCount}`
+      : codexOrigin === 'local-file'
+        ? `Local Codex · ${dataset.meta.entryCount}`
+        : `Sample Codex · ${dataset.meta.entryCount}`;
 
   return (
     <header
@@ -49,19 +60,20 @@ export function HeaderBar({
             >
               Future King
             </h1>
-            <span
-              className="inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-medium"
+            <button
+              type="button"
+              onClick={onOpenCodexManager}
+              title="Manage or import local tales.json"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-opacity hover:opacity-85"
               style={{
                 backgroundColor: isFull ? 'var(--accent-gold-soft)' : 'var(--bg-elevated)',
-                borderColor: 'var(--border-subtle)',
+                borderColor: isFull ? 'var(--accent-gold)' : 'var(--border-subtle)',
                 color: 'var(--text-secondary)',
               }}
-              title={dataset.meta.title}
             >
-              {isFull
-                ? `Full Codex · ${dataset.meta.entryCount}`
-                : `Sample Codex · ${dataset.meta.entryCount}`}
-            </span>
+              <Database className="h-3 w-3" />
+              <span>{originLabel}</span>
+            </button>
           </div>
           <p className="truncate text-xs" style={{ color: 'var(--text-muted)' }}>
             Book of Tales Companion

@@ -14,7 +14,7 @@ Implement **Milestone 2** before **Milestone 3** so the Skill Check Roller reuse
 
 ---
 
-## Milestone 1 — Phone-Friendly 4-Digit Keypad & Static Deployment to `futureking.sornars.com` (#2)
+## [x] Milestone 1 — Phone-Friendly 4-Digit Keypad & Static Deployment to `futureking.sornars.com` (#2) *(Completed)*
 
 **Goal:** Enable 1-handed 4-digit entry jumps on mobile without wrestling with a full system keyboard, and deploy the PWA publicly at `https://futureking.sornars.com` with client-side `tales.json` import into browser IndexedDB—keeping copyrighted Book of Tales prose strictly off git and off the public server.
 

@@ -51,10 +51,24 @@ Or run all three stages together:
 uv run python pipeline/run_pipeline.py --start 2 --end 5 --backend gemini
 ```
 
+## Deploying to `futureking.sornars.com`
+
+The production build (`npm run build`) automatically excludes any local `public/tales.json` from `dist/` and from the PWA service worker precache so copyrighted Book of Tales prose is never published.
+
+1. **GitHub Pages (Push-to-Deploy)**:
+   - In your GitHub repository settings, go to **Pages → Build and deployment** and set **Source** to **GitHub Actions**.
+   - Pushing to `master` triggers [.github/workflows/deploy.yml](.github/workflows/deploy.yml), which typechecks, tests, builds `dist/` (with `public/CNAME` = `futureking.sornars.com`), verifies `dist/tales.json` is absent, and deploys.
+   - *(Alternative static hosts like Cloudflare Pages or Netlify work out of the box with build command `npm run build` and output directory `dist`.)*
+2. **DNS Setup (one-time)**:
+   - Add a `CNAME` record for `futureking` pointing to `<your-github-username>.github.io` (or your static host target) and enable HTTPS.
+3. **Importing Your Codex on Any Device**:
+   - Open `https://futureking.sornars.com`, tap the codex pill (`Sample Codex`) in the header, and choose your local `tales.json`.
+   - The file is stored strictly on-device in browser **IndexedDB** and works offline when installed as a PWA.
+
 ## Project Structure
 
 - `src/` — React + TypeScript + Tailwind CSS v4 Book of Tales reader PWA
-- `public/` — Static assets (`icon.svg`) and optional local `tales.json`
+- `public/` — Static assets (`icon.svg`, `CNAME`) and optional gitignored local `tales.json`
 - `pipeline/` — Local Python extraction, OCR, parsing, and verification scripts
 - `data/` — Gitignored local workspace for the source PDF, extracted page JPEGs, OCR JSONs, and parse reports
 

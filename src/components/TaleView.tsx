@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, ChevronRight, FileUp, Sparkles } from 'lucide-react';
 import type { FontScale, TaleEntry, TalesDataset } from '../types/tale';
 import { LinkedText } from './LinkedText';
 import { OutcomeAccordion } from './OutcomeAccordion';
@@ -15,6 +15,7 @@ interface TaleViewProps {
   onToggleBookmark: () => void;
   onNavigate: (id: string) => void;
   onBack: () => void;
+  onOpenCodexManager?: () => void;
 }
 
 const PROSE_SCALE_CLASSES: Record<FontScale, string> = {
@@ -34,6 +35,7 @@ export function TaleView({
   onToggleBookmark,
   onNavigate,
   onBack,
+  onOpenCodexManager,
 }: TaleViewProps) {
   const proseSizeClass = PROSE_SCALE_CLASSES[fontScale];
 
@@ -95,6 +97,21 @@ export function TaleView({
           >
             Jump to #1000
           </button>
+          {dataset.meta.source === 'sample' && onOpenCodexManager && (
+            <button
+              type="button"
+              onClick={onOpenCodexManager}
+              className="inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-sm font-semibold"
+              style={{
+                backgroundColor: 'var(--accent-gold-soft)',
+                borderColor: 'var(--accent-gold)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <FileUp className="h-4 w-4" />
+              <span>Import tales.json</span>
+            </button>
+          )}
         </div>
       </div>
     );

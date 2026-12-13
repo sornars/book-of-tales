@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CodexManagerModal } from './components/CodexManagerModal';
 import { DrawerPanel } from './components/DrawerPanel';
 import { HeaderBar } from './components/HeaderBar';
 import { LookupBar } from './components/LookupBar';
+import { NumpadModal } from './components/NumpadModal';
 import { TaleView } from './components/TaleView';
 import { SAMPLE_TALES } from './data/sampleTales';
 import { useLocalStorage } from './hooks/useLocalStorage';
-import { loadTalesDataset, normalizeEntryId } from './lib/talesLoader';
+import {
+  loadCodexWithOrigin,
+  normalizeEntryId,
+  type CodexOrigin,
+} from './lib/talesLoader';
 import type { FontScale, TalesDataset, ThemeMode } from './types/tale';
 
 function getInitialEntryId(): string {
@@ -15,6 +21,7 @@ function getInitialEntryId(): string {
 
 export function App() {
   const [dataset, setDataset] = useState<TalesDataset>(SAMPLE_TALES);
+  const [codexOrigin, setCodexOrigin] = useState<CodexOrigin>('sample');
   const [theme, setTheme] = useLocalStorage<ThemeMode>('fk-theme', 'parchment');
   const [fontScale, setFontScale] = useLocalStorage<FontScale>('fk-font-scale', 'md');
   const [bookmarks, setBookmarks] = useLocalStorage<string[]>('fk-bookmarks', []);
@@ -25,6 +32,8 @@ export function App() {
   const [navStack, setNavStack] = useState<string[]>(() => [getInitialEntryId()]);
   const [navIndex, setNavIndex] = useState<number>(0);
   const [drawerMode, setDrawerMode] = useState<'bookmarks' | 'history' | null>(null);
+  const [numpadOpen, setNumpadOpen] = useState(false);
+  const [codexModalOpen, setCodexModalOpen] = useState(false);
 
   const activeId = navStack[navIndex] ?? '1000';
 
@@ -34,9 +43,10 @@ export function App() {
 
   useEffect(() => {
     let active = true;
-    loadTalesDataset().then((loaded) => {
+    loadCodexWithOrigin().then(({ dataset: loaded, origin }) => {
       if (active) {
         setDataset(loaded);
+        setCodexOrigin(origin);
       }
     });
     return () => {
@@ -127,12 +137,25 @@ export function App() {
     [setBookmarks],
   );
 
+  const handleCodexImported = useCallback((imported: TalesDataset) => {
+    setDataset(imported);
+    setCodexOrigin('indexeddb');
+  }, []);
+
+  const handleCodexCleared = useCallback(() => {
+    loadCodexWithOrigin().then(({ dataset: loaded, origin }) => {
+      setDataset(loaded);
+      setCodexOrigin(origin);
+    });
+  }, []);
+
   const activeEntry = dataset.entries[activeId];
 
   return (
     <div className="min-h-dvh pb-14">
       <HeaderBar
         dataset={dataset}
+        codexOrigin={codexOrigin}
         theme={theme}
         onToggleTheme={toggleTheme}
         fontScale={fontScale}
@@ -141,6 +164,7 @@ export function App() {
         historyCount={historyTrail.length}
         onOpenBookmarks={() => setDrawerMode('bookmarks')}
         onOpenHistory={() => setDrawerMode('history')}
+        onOpenCodexManager={() => setCodexModalOpen(true)}
       />
 
       <LookupBar
@@ -151,6 +175,7 @@ export function App() {
         onBack={goBack}
         onForward={goForward}
         onNavigate={navigateTo}
+        onOpenNumpad={() => setNumpadOpen(true)}
       />
 
       <main className="mx-auto max-w-3xl px-3 pt-4 sm:px-5 sm:pt-6">
@@ -165,8 +190,26 @@ export function App() {
           onToggleBookmark={toggleBookmark}
           onNavigate={navigateTo}
           onBack={goBack}
+          onOpenCodexManager={() => setCodexModalOpen(true)}
         />
       </main>
+
+      <NumpadModal
+        open={numpadOpen}
+        dataset={dataset}
+        availableIds={availableIds}
+        onJump={navigateTo}
+        onClose={() => setNumpadOpen(false)}
+      />
+
+      <CodexManagerModal
+        open={codexModalOpen}
+        dataset={dataset}
+        origin={codexOrigin}
+        onImported={handleCodexImported}
+        onCleared={handleCodexCleared}
+        onClose={() => setCodexModalOpen(false)}
+      />
 
       <DrawerPanel
         mode={drawerMode}

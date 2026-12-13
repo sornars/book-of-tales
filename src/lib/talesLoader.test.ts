@@ -1,6 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SAMPLE_TALES } from '../data/sampleTales';
-import { normalizeEntryId, searchTales, tokenizeWithRefs } from './talesLoader';
+import {
+  loadCodexWithOrigin,
+  normalizeEntryId,
+  searchTales,
+  tokenizeWithRefs,
+} from './talesLoader';
 
 describe('normalizeEntryId', () => {
   it('trims whitespace and strips leading hash', () => {
@@ -75,5 +80,34 @@ describe('SAMPLE_TALES', () => {
         }
       }
     }
+  });
+});
+
+describe('loadCodexWithOrigin', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('falls back to sample when IndexedDB is unavailable and /tales.json fails', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('network unavailable')));
+    const loaded = await loadCodexWithOrigin();
+    expect(loaded.origin).toBe('sample');
+    expect(loaded.dataset).toEqual(SAMPLE_TALES);
+  });
+
+  it('loads local /tales.json when available and IndexedDB is empty', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => SAMPLE_TALES,
+      }),
+    );
+    const loaded = await loadCodexWithOrigin();
+    expect(loaded.origin).toBe('local-file');
+    expect(loaded.dataset.meta.entryCount).toBe(
+      Object.keys(SAMPLE_TALES.entries).length,
+    );
   });
 });

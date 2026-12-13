@@ -1,10 +1,18 @@
 import { SAMPLE_TALES } from '../data/sampleTales';
 import type { TaleEntry, TalesDataset } from '../types/tale';
+import { loadImportedCodex, validateTalesDataset } from './codexStorage';
 
 export interface TextSegment {
   type: 'text' | 'ref';
   value: string;
   id?: string;
+}
+
+export type CodexOrigin = 'indexeddb' | 'local-file' | 'sample';
+
+export interface LoadedCodex {
+  dataset: TalesDataset;
+  origin: CodexOrigin;
 }
 
 export function normalizeEntryId(input: string): string {
@@ -115,24 +123,26 @@ export function searchTales(
   return [...exactMatches, ...prefixMatches, ...contentMatches].slice(0, limit);
 }
 
-export async function loadTalesDataset(): Promise<TalesDataset> {
+export async function loadCodexWithOrigin(): Promise<LoadedCodex> {
+  const imported = await loadImportedCodex();
+  if (imported) {
+    return { dataset: imported, origin: 'indexeddb' };
+  }
+
   try {
     const res = await fetch('/tales.json', { cache: 'no-cache' });
-    if (!res.ok) {
-      return SAMPLE_TALES;
-    }
-    const data = (await res.json()) as Partial<TalesDataset>;
-    if (
-      data &&
-      typeof data === 'object' &&
-      data.entries &&
-      typeof data.entries === 'object' &&
-      Object.keys(data.entries).length > 0
-    ) {
-      return data as TalesDataset;
+    if (res.ok) {
+      const data = validateTalesDataset(await res.json());
+      return { dataset: data, origin: 'local-file' };
     }
   } catch {
-    // Fall back to sample codex when public/tales.json is not present or offline
+    // Fall back to sample codex when /tales.json is not present or offline
   }
-  return SAMPLE_TALES;
+
+  return { dataset: SAMPLE_TALES, origin: 'sample' };
+}
+
+export async function loadTalesDataset(): Promise<TalesDataset> {
+  const { dataset } = await loadCodexWithOrigin();
+  return dataset;
 }

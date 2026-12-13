@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Search, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Grid3x3, Search, X } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import { normalizeEntryId, searchTales } from '../lib/talesLoader';
 import type { TalesDataset } from '../types/tale';
@@ -11,6 +11,7 @@ interface LookupBarProps {
   onBack: () => void;
   onForward: () => void;
   onNavigate: (id: string) => void;
+  onOpenNumpad: () => void;
 }
 
 export function LookupBar({
@@ -21,6 +22,7 @@ export function LookupBar({
   onBack,
   onForward,
   onNavigate,
+  onOpenNumpad,
 }: LookupBarProps) {
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
@@ -198,6 +200,21 @@ export function LookupBar({
               </ul>
             )}
           </form>
+
+          <button
+            type="button"
+            onClick={onOpenNumpad}
+            aria-label="Open 4-digit entry keypad"
+            title="Number Keypad"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors hover:opacity-90"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--accent-gold)',
+              color: 'var(--accent-crimson)',
+            }}
+          >
+            <Grid3x3 className="h-4 w-4" />
+          </button>
 
           <div className="hidden shrink-0 items-center gap-1 sm:flex">
             <button

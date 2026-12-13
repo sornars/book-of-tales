@@ -99,7 +99,7 @@ export function DrawerPanel({
         onClick={(e) => e.stopPropagation()}
       >
         <div
-          className="flex items-center justify-between border-b px-4 pb-3.5 pt-[max(0.875rem,env(safe-area-inset-top))]"
+          className="safe-drawer-pt flex items-center justify-between border-b px-4 pb-3.5"
           style={{ borderColor: 'var(--border-subtle)' }}
         >
           <h2

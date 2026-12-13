@@ -274,6 +274,10 @@ export function App() {
 
   return (
     <div className="min-h-dvh pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
+      <div
+        className="safe-top-cap pointer-events-none fixed inset-x-0 top-0 z-40"
+        aria-hidden="true"
+      />
       <HeaderBar
         dataset={dataset}
         codexOrigin={codexOrigin}

@@ -39,7 +39,7 @@ export function HeaderBar({
 
   return (
     <header
-      className="codex-leather-header border-b-2 px-3 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-5"
+      className="codex-leather-header safe-header-pt border-b-2 px-3 pb-2.5 sm:px-5"
       style={{ borderColor: 'var(--accent-gold)' }}
     >
       <div className="mx-auto flex max-w-3xl flex-nowrap items-center justify-between gap-2">

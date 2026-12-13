@@ -184,3 +184,20 @@ body {
   color: var(--accent-crimson);
   border-bottom: 2px solid var(--accent-gold);
 }
+
+.safe-top-cap {
+  height: env(safe-area-inset-top, 0px);
+  background-color: var(--bg-leather-top);
+}
+
+.safe-header-pt {
+  padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+}
+
+.safe-sticky-top {
+  top: env(safe-area-inset-top, 0px);
+}
+
+.safe-drawer-pt {
+  padding-top: calc(0.875rem + env(safe-area-inset-top, 0px));
+}

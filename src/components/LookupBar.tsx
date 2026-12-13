@@ -173,7 +173,7 @@ export function LookupBar({
 
   return (
     <div
-      className="sticky top-0 z-30 border-b px-3 py-2.5 backdrop-blur-md sm:px-5"
+      className="safe-sticky-top sticky z-30 border-b px-3 py-2.5 backdrop-blur-md sm:px-5"
       style={{
         backgroundColor: 'color-mix(in srgb, var(--bg-page) 92%, transparent)',
         borderColor: 'var(--border-subtle)',

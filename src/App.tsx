@@ -4,9 +4,11 @@ import { DrawerPanel } from './components/DrawerPanel';
 import { HeaderBar } from './components/HeaderBar';
 import { LookupBar } from './components/LookupBar';
 import { NumpadModal } from './components/NumpadModal';
+import { TableContextBar } from './components/TableContextBar';
 import { TaleView } from './components/TaleView';
 import { SAMPLE_TALES } from './data/sampleTales';
 import { useLocalStorage } from './hooks/useLocalStorage';
+import type { TableContext } from './lib/formulaEval';
 import {
   getTaleEntry,
   loadCodexWithOrigin,
@@ -29,6 +31,10 @@ export function App() {
   const [historyTrail, setHistoryTrail] = useLocalStorage<string[]>('fk-history', [
     getInitialEntryId(),
   ]);
+  const [tableContext, setTableContext] = useLocalStorage<TableContext>(
+    'fk-table-context',
+    { locationNumber: null, currentAge: null },
+  );
 
   const [navStack, setNavStack] = useState<string[]>(() => [getInitialEntryId()]);
   const [navIndex, setNavIndex] = useState<number>(0);
@@ -179,11 +185,14 @@ export function App() {
         onOpenNumpad={() => setNumpadOpen(true)}
       />
 
+      <TableContextBar value={tableContext} onChange={setTableContext} />
+
       <main className="mx-auto max-w-3xl px-3 pt-4 sm:px-5 sm:pt-6">
         <TaleView
           entry={activeEntry}
           requestedId={activeId}
           dataset={dataset}
+          tableContext={tableContext}
           availableIds={availableIds}
           fontScale={fontScale}
           isBookmarked={bookmarks.includes(activeId)}

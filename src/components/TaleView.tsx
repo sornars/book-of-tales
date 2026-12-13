@@ -1,13 +1,16 @@
 import { AlertTriangle, ArrowLeft, ChevronRight, FileUp, Sparkles } from 'lucide-react';
+import type { TableContext } from '../lib/formulaEval';
 import type { FontScale, TaleEntry, TalesDataset } from '../types/tale';
 import { LinkedText } from './LinkedText';
 import { OutcomeAccordion } from './OutcomeAccordion';
+import { RewardPills } from './RewardPills';
 import { TaleBanner } from './TaleBanner';
 
 interface TaleViewProps {
   entry: TaleEntry | undefined;
   requestedId: string;
   dataset: TalesDataset;
+  tableContext: TableContext;
   availableIds: Set<string>;
   fontScale: FontScale;
   isBookmarked: boolean;
@@ -28,6 +31,7 @@ export function TaleView({
   entry,
   requestedId,
   dataset,
+  tableContext,
   availableIds,
   fontScale,
   isBookmarked,
@@ -168,25 +172,13 @@ export function TaleView({
         </div>
 
         {entry.rewards && entry.rewards.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-1.5">
-            {entry.rewards.map((reward, idx) => (
-              <span
-                key={idx}
-                className="inline-flex items-center rounded-lg border px-2.5 py-1 text-xs font-semibold"
-                style={{
-                  backgroundColor: 'var(--accent-gold-soft)',
-                  borderColor: 'var(--accent-gold)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                <LinkedText
-                  text={reward}
-                  availableIds={availableIds}
-                  onNavigate={onNavigate}
-                />
-              </span>
-            ))}
-          </div>
+          <RewardPills
+            rewards={entry.rewards}
+            tableContext={tableContext}
+            availableIds={availableIds}
+            onNavigate={onNavigate}
+            className="mt-4"
+          />
         )}
 
         {entry.choices.length > 0 && (
@@ -269,6 +261,7 @@ export function TaleView({
             <OutcomeAccordion
               key={entry.id}
               outcomes={entry.outcomes}
+              tableContext={tableContext}
               availableIds={availableIds}
               onNavigate={onNavigate}
               proseSizeClass={proseSizeClass}

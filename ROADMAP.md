@@ -42,7 +42,7 @@ Implement **Milestone 2** before **Milestone 3** so the Skill Check Roller reuse
 
 ---
 
-## Milestone 2 — Location `#` & Current Age `#` Auto-Calculator (#3)
+## [x] Milestone 2 — Location `#` & Current Age `#` Auto-Calculator (#3) *(Completed)*
 
 **Goal:** Eliminate manual arithmetic across the **~472 dynamic skill targets** (`454` `N + Location #`, `18` `N + [Current] Age #`) and **~477 dynamic Destiny rewards** (`347` `N + Location #/Number`, `112` `Location #`, `18` `[N +] [Current] Age #`) observed across the 1,296-entry codex.
 

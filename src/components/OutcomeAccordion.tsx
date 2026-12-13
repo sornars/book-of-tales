@@ -1,10 +1,13 @@
 import { ChevronDown, ChevronUp, Eye, EyeOff, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
+import { evaluateDifficulty, type TableContext } from '../lib/formulaEval';
 import type { TaleOutcome } from '../types/tale';
 import { LinkedText } from './LinkedText';
+import { RewardPills } from './RewardPills';
 
 interface OutcomeAccordionProps {
   outcomes: TaleOutcome[];
+  tableContext: TableContext;
   availableIds: Set<string>;
   onNavigate: (id: string) => void;
   proseSizeClass: string;
@@ -12,6 +15,7 @@ interface OutcomeAccordionProps {
 
 export function OutcomeAccordion({
   outcomes,
+  tableContext,
   availableIds,
   onNavigate,
   proseSizeClass,
@@ -78,6 +82,7 @@ export function OutcomeAccordion({
       <div className="space-y-2.5">
         {outcomes.map((outcome) => {
           const isOpen = Boolean(openIds[outcome.id]);
+          const diffEval = evaluateDifficulty(outcome.difficulty, tableContext);
           return (
             <div
               key={outcome.id}
@@ -107,14 +112,28 @@ export function OutcomeAccordion({
                         {outcome.skill}
                       </span>
                       {outcome.difficulty && (
-                        <span
-                          className="inline-flex min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold"
-                          style={{
-                            backgroundColor: 'var(--bg-banner)',
-                            color: 'var(--text-banner)',
-                          }}
-                        >
-                          {outcome.difficulty}
+                        <span className="inline-flex items-center gap-1">
+                          <span
+                            className="inline-flex min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold"
+                            style={{
+                              backgroundColor: 'var(--bg-banner)',
+                              color: 'var(--text-banner)',
+                            }}
+                          >
+                            {outcome.difficulty}
+                          </span>
+                          {diffEval?.isDynamic && diffEval.resolved !== null && (
+                            <span
+                              className="inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-extrabold"
+                              style={{
+                                backgroundColor: 'var(--accent-gold-soft)',
+                                borderColor: 'var(--accent-gold)',
+                                color: 'var(--accent-crimson)',
+                              }}
+                            >
+                              = {diffEval.resolved}
+                            </span>
+                          )}
                         </span>
                       )}
                       {outcome.isFailure && (
@@ -170,27 +189,13 @@ export function OutcomeAccordion({
                     ))}
                   </div>
 
-                  {outcome.rewards.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {outcome.rewards.map((reward, idx) => (
-                        <span
-                          key={idx}
-                          className="inline-flex items-center rounded-lg border px-2.5 py-1 text-xs font-semibold"
-                          style={{
-                            backgroundColor: 'var(--accent-gold-soft)',
-                            borderColor: 'var(--accent-gold)',
-                            color: 'var(--text-primary)',
-                          }}
-                        >
-                          <LinkedText
-                            text={reward}
-                            availableIds={availableIds}
-                            onNavigate={onNavigate}
-                          />
-                        </span>
-                      ))}
-                    </div>
-                  )}
+                  <RewardPills
+                    rewards={outcome.rewards}
+                    tableContext={tableContext}
+                    availableIds={availableIds}
+                    onNavigate={onNavigate}
+                    className="pt-1"
+                  />
                 </div>
               )}
             </div>

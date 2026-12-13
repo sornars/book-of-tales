@@ -1,0 +1,42 @@
+export interface TaleChoice {
+  text: string;
+  targetId: string;
+  requiresCondition?: boolean;
+}
+
+export interface TaleOutcome {
+  id: string;
+  label: string;
+  skill?: string;
+  difficulty?: string;
+  isFailure?: boolean;
+  body: string[];
+  rewards: string[];
+  crossReferences: string[];
+}
+
+export interface TaleEntry {
+  id: string;
+  title?: string;
+  page: number;
+  condition?: string;
+  paragraphs: string[];
+  choices: TaleChoice[];
+  skillPrompt?: string;
+  rewards?: string[];
+  outcomes: TaleOutcome[];
+  rawText?: string;
+}
+
+export interface TalesDataset {
+  meta: {
+    title: string;
+    source: 'sample' | 'extracted';
+    entryCount: number;
+    generatedAt: string;
+  };
+  entries: Record<string, TaleEntry>;
+}
+
+export type ThemeMode = 'parchment' | 'candlelight';
+export type FontScale = 'sm' | 'md' | 'lg';

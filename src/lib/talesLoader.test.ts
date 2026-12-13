@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { SAMPLE_TALES } from '../data/sampleTales';
+import { normalizeEntryId, searchTales, tokenizeWithRefs } from './talesLoader';
+
+describe('normalizeEntryId', () => {
+  it('trims whitespace and strips leading hash', () => {
+    expect(normalizeEntryId('  #1035  ')).toBe('1035');
+    expect(normalizeEntryId('1000')).toBe('1000');
+  });
+
+  it('normalizes epilogue case-insensitively', () => {
+    expect(normalizeEntryId('Epilogue')).toBe('epilogue');
+    expect(normalizeEntryId('#EPILOGUE')).toBe('epilogue');
+  });
+});
+
+describe('tokenizeWithRefs', () => {
+  it('splits prose containing 4-digit parenthetical references', () => {
+    const segments = tokenizeWithRefs('Follow the trail (1236) or return (1000) home.');
+    expect(segments).toEqual([
+      { type: 'text', value: 'Follow the trail ' },
+      { type: 'ref', value: '(1236)', id: '1236' },
+      { type: 'text', value: ' or return ' },
+      { type: 'ref', value: '(1000)', id: '1000' },
+      { type: 'text', value: ' home.' },
+    ]);
+  });
+
+  it('ignores non-4-digit parenthetical numbers', () => {
+    const segments = tokenizeWithRefs('Roll Sword & Shield (5) or Story Token (29).');
+    expect(segments).toEqual([
+      { type: 'text', value: 'Roll Sword & Shield (5) or Story Token (29).' },
+    ]);
+  });
+
+  it('tokenizes unparenthesized Turn to references', () => {
+    const segments = tokenizeWithRefs('Turn immediately to 1673.');
+    expect(segments).toEqual([
+      { type: 'text', value: 'Turn immediately to ' },
+      { type: 'ref', value: '1673', id: '1673' },
+      { type: 'text', value: '.' },
+    ]);
+  });
+});
+
+describe('searchTales', () => {
+  it('prioritizes exact ID matches before prefix and text matches', () => {
+    const results = searchTales(SAMPLE_TALES, '1001');
+    expect(results[0]?.id).toBe('1001');
+  });
+
+  it('finds entries by prefix ID before content matches', () => {
+    const results = searchTales(SAMPLE_TALES, '100');
+    expect(results.slice(0, 3).map((e) => e.id)).toEqual(['1000', '1001', '1003']);
+  });
+
+  it('finds entries by prose or skill keyword', () => {
+    const results = searchTales(SAMPLE_TALES, 'willows');
+    expect(results.some((e) => e.id === '1236')).toBe(true);
+  });
+});
+
+describe('SAMPLE_TALES', () => {
+  it('contains valid entries and matching cross-reference targets', () => {
+    const ids = new Set(Object.keys(SAMPLE_TALES.entries));
+    expect(ids.has('1000')).toBe(true);
+    expect(ids.has('epilogue')).toBe(true);
+    for (const entry of Object.values(SAMPLE_TALES.entries)) {
+      for (const choice of entry.choices) {
+        expect(ids.has(choice.targetId)).toBe(true);
+      }
+      for (const outcome of entry.outcomes) {
+        for (const ref of outcome.crossReferences) {
+          expect(ids.has(ref)).toBe(true);
+        }
+      }
+    }
+  });
+});

@@ -1,9 +1,41 @@
-import type { TaleEntry, TalesDataset } from '../types/tale';
+import type { TaleChoice, TaleEntry, TaleOutcome, TalesDataset } from '../types/tale';
 
 const DB_NAME = 'futureking-codex';
 const DB_VERSION = 1;
 const STORE_NAME = 'codex';
 const PRIMARY_KEY = 'primary';
+
+export const MAX_CODEX_FILE_BYTES = 25 * 1024 * 1024;
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === 'string');
+}
+
+function isValidChoice(value: unknown): value is TaleChoice {
+  if (!value || typeof value !== 'object') return false;
+  const choice = value as Record<string, unknown>;
+  return (
+    typeof choice.text === 'string' &&
+    typeof choice.targetId === 'string' &&
+    (choice.requiresCondition === undefined || typeof choice.requiresCondition === 'boolean')
+  );
+}
+
+function isValidOutcome(value: unknown): value is TaleOutcome {
+  if (!value || typeof value !== 'object') return false;
+  const outcome = value as Record<string, unknown>;
+  return (
+    typeof outcome.id === 'string' &&
+    typeof outcome.label === 'string' &&
+    isStringArray(outcome.body) &&
+    isStringArray(outcome.rewards) &&
+    isStringArray(outcome.crossReferences) &&
+    (outcome.skill === undefined || typeof outcome.skill === 'string') &&
+    (outcome.difficulty === undefined || outcome.difficulty === null || typeof outcome.difficulty === 'string') &&
+    (outcome.isFailure === undefined || typeof outcome.isFailure === 'boolean')
+  );
+}
 
 function isValidEntry(value: unknown): value is TaleEntry {
   if (!value || typeof value !== 'object') return false;
@@ -13,12 +45,17 @@ function isValidEntry(value: unknown): value is TaleEntry {
     entry.id.trim().length > 0 &&
     typeof entry.page === 'number' &&
     Number.isFinite(entry.page) &&
-    Array.isArray(entry.paragraphs)
+    isStringArray(entry.paragraphs) &&
+    Array.isArray(entry.choices) &&
+    entry.choices.every(isValidChoice) &&
+    Array.isArray(entry.outcomes) &&
+    entry.outcomes.every(isValidOutcome) &&
+    (entry.rewards === undefined || isStringArray(entry.rewards))
   );
 }
 
 export function validateTalesDataset(raw: unknown): TalesDataset {
-  if (!raw || typeof raw !== 'object') {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     throw new Error('Invalid codex file: expected a JSON object.');
   }
 
@@ -33,12 +70,18 @@ export function validateTalesDataset(raw: unknown): TalesDataset {
     throw new Error('Invalid codex file: "entries" cannot be empty.');
   }
 
+  const safeEntries: Record<string, TaleEntry> = Object.create(null);
   for (const key of keys) {
-    if (!isValidEntry(rawEntries[key])) {
+    if (FORBIDDEN_KEYS.has(key)) {
+      throw new Error(`Invalid entry key "${key}".`);
+    }
+    const val = rawEntries[key];
+    if (!isValidEntry(val)) {
       throw new Error(
-        `Invalid entry "${key}": expected id (string), page (number), and paragraphs (array).`,
+        `Invalid entry "${key}": expected id, numeric page, and valid paragraphs/choices/outcomes arrays.`,
       );
     }
+    safeEntries[key] = val;
   }
 
   const rawMeta =
@@ -59,7 +102,7 @@ export function validateTalesDataset(raw: unknown): TalesDataset {
           ? rawMeta.generatedAt
           : new Date().toISOString(),
     },
-    entries: rawEntries as Record<string, TaleEntry>,
+    entries: safeEntries,
   };
 }
 

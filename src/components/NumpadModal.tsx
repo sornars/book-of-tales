@@ -2,6 +2,7 @@ import { CornerDownLeft, Delete, RotateCcw, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { appendDigit, backspaceDigit, shouldAutoJump } from '../lib/numpad';
+import { getTaleEntry } from '../lib/talesLoader';
 import type { TalesDataset } from '../types/tale';
 
 interface NumpadModalProps {
@@ -75,7 +76,7 @@ export function NumpadModal({
     }
   };
 
-  const matchedEntry = digits.length > 0 ? dataset.entries[digits] : undefined;
+  const matchedEntry = digits.length > 0 ? getTaleEntry(dataset, digits) : undefined;
   const slots = [0, 1, 2, 3].map((idx) => digits[idx] ?? '');
 
   return (

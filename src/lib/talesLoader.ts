@@ -16,11 +16,25 @@ export interface LoadedCodex {
 }
 
 export function normalizeEntryId(input: string): string {
-  const cleaned = input.trim().replace(/^#/, '');
+  const raw = input.trim().replace(/^#/, '');
+  let decoded = raw;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    decoded = raw;
+  }
+  const cleaned = decoded.trim();
   if (cleaned.toLowerCase() === 'epilogue') {
     return 'epilogue';
   }
   return cleaned;
+}
+
+export function getTaleEntry(
+  dataset: TalesDataset,
+  id: string,
+): TaleEntry | undefined {
+  return Object.hasOwn(dataset.entries, id) ? dataset.entries[id] : undefined;
 }
 
 const REF_REGEX = /\((\d{4})\)|\b((?:turn(?:\s+immediately)?\s+to|go\s+to)\s+)(\d{4})\b/gi;

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SAMPLE_TALES } from '../data/sampleTales';
 import {
+  getTaleEntry,
   loadCodexWithOrigin,
   normalizeEntryId,
   searchTales,
@@ -16,6 +17,15 @@ describe('normalizeEntryId', () => {
   it('normalizes epilogue case-insensitively', () => {
     expect(normalizeEntryId('Epilogue')).toBe('epilogue');
     expect(normalizeEntryId('#EPILOGUE')).toBe('epilogue');
+  });
+});
+
+describe('getTaleEntry', () => {
+  it('returns matching entry and blocks prototype-chain keys', () => {
+    expect(getTaleEntry(SAMPLE_TALES, '1000')?.id).toBe('1000');
+    expect(getTaleEntry(SAMPLE_TALES, 'toString')).toBeUndefined();
+    expect(getTaleEntry(SAMPLE_TALES, 'constructor')).toBeUndefined();
+    expect(getTaleEntry(SAMPLE_TALES, '__proto__')).toBeUndefined();
   });
 });
 

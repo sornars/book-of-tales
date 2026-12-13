@@ -2,6 +2,7 @@ import { CheckCircle2, Database, FileUp, ShieldCheck, Trash2, X } from 'lucide-r
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import {
   clearImportedCodex,
+  MAX_CODEX_FILE_BYTES,
   saveImportedCodex,
   validateTalesDataset,
 } from '../lib/codexStorage';
@@ -44,6 +45,9 @@ export function CodexManagerModal({
     setError(null);
     setSuccessMsg(null);
     try {
+      if (file.size > MAX_CODEX_FILE_BYTES) {
+        throw new Error('File is too large (max 25 MB).');
+      }
       const text = await file.text();
       const parsed: unknown = JSON.parse(text);
       const validated = validateTalesDataset(parsed);

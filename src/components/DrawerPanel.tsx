@@ -1,4 +1,5 @@
 import { Trash2, X } from 'lucide-react';
+import { getTaleEntry } from '../lib/talesLoader';
 import type { TalesDataset } from '../types/tale';
 
 interface DrawerPanelProps {
@@ -92,7 +93,7 @@ export function DrawerPanel({
           ) : (
             <ul className="space-y-1.5">
               {items.map((id, index) => {
-                const entry = dataset.entries[id];
+                const entry = getTaleEntry(dataset, id);
                 const isCurrent = id === activeId;
                 return (
                   <li

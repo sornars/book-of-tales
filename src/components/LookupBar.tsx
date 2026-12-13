@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, Grid3x3, Search, X } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
-import { normalizeEntryId, searchTales } from '../lib/talesLoader';
+import { getTaleEntry, normalizeEntryId, searchTales } from '../lib/talesLoader';
 import type { TalesDataset } from '../types/tale';
 
 interface LookupBarProps {
@@ -37,7 +37,7 @@ export function LookupBar({
     const trimmed = normalizeEntryId(query);
     if (!trimmed) return;
 
-    if (dataset.entries[trimmed]) {
+    if (getTaleEntry(dataset, trimmed)) {
       onNavigate(trimmed);
       setQuery('');
       setFocused(false);

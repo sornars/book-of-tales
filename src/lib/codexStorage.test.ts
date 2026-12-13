@@ -20,7 +20,7 @@ describe('validateTalesDataset', () => {
     expect(() => validateTalesDataset({ entries: {} })).toThrow(/empty/i);
   });
 
-  it('rejects malformed entries missing id, numeric page, or paragraphs array', () => {
+  it('rejects malformed entries missing choices/outcomes or non-string paragraphs', () => {
     expect(() =>
       validateTalesDataset({
         entries: {
@@ -28,6 +28,50 @@ describe('validateTalesDataset', () => {
         },
       }),
     ).toThrow(/Invalid entry "1000"/);
+
+    expect(() =>
+      validateTalesDataset({
+        entries: {
+          '1000': { id: '1000', page: 1, paragraphs: ['ok'] },
+        },
+      }),
+    ).toThrow(/Invalid entry "1000"/);
+
+    expect(() =>
+      validateTalesDataset({
+        entries: {
+          '1000': {
+            id: '1000',
+            page: 1,
+            paragraphs: [123],
+            choices: [],
+            outcomes: [],
+          },
+        },
+      }),
+    ).toThrow(/Invalid entry "1000"/);
+  });
+
+  it('rejects forbidden prototype keys', () => {
+    const maliciousEntries = JSON.parse(
+      '{"__proto__": {"id": "x", "page": 1, "paragraphs": [], "choices": [], "outcomes": []}}',
+    );
+    expect(() => validateTalesDataset({ entries: maliciousEntries })).toThrow(
+      /Invalid entry key/,
+    );
+    expect(() =>
+      validateTalesDataset({
+        entries: {
+          constructor: {
+            id: 'constructor',
+            page: 1,
+            paragraphs: [],
+            choices: [],
+            outcomes: [],
+          },
+        },
+      }),
+    ).toThrow(/Invalid entry key/);
   });
 });
 

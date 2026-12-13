@@ -8,6 +8,7 @@ import { TaleView } from './components/TaleView';
 import { SAMPLE_TALES } from './data/sampleTales';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import {
+  getTaleEntry,
   loadCodexWithOrigin,
   normalizeEntryId,
   type CodexOrigin,
@@ -55,7 +56,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const targetHash = `#${activeId}`;
+    const targetHash = `#${encodeURIComponent(activeId)}`;
     if (window.location.hash !== targetHash) {
       window.history.replaceState(null, '', targetHash);
     }
@@ -149,7 +150,7 @@ export function App() {
     });
   }, []);
 
-  const activeEntry = dataset.entries[activeId];
+  const activeEntry = getTaleEntry(dataset, activeId);
 
   return (
     <div className="min-h-dvh pb-14">

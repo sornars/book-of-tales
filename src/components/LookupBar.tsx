@@ -42,34 +42,33 @@ export function LookupBar({
     return searchTales(dataset, query, 8);
   }, [dataset, query]);
 
+  const finishNavigation = (id: string) => {
+    onNavigate(id);
+    setQuery('');
+    setFocused(false);
+    inputRef.current?.blur();
+  };
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const trimmed = normalizeEntryId(query);
     if (!trimmed) return;
 
     if (getTaleEntry(dataset, trimmed)) {
-      onNavigate(trimmed);
-      setQuery('');
-      setFocused(false);
+      finishNavigation(trimmed);
       return;
     }
 
     if (suggestions.length > 0 && !/^\d{3,4}$/.test(trimmed)) {
-      onNavigate(suggestions[0].id);
-      setQuery('');
-      setFocused(false);
+      finishNavigation(suggestions[0].id);
       return;
     }
 
-    onNavigate(trimmed);
-    setQuery('');
-    setFocused(false);
+    finishNavigation(trimmed);
   };
 
   const quickJump = (id: string) => {
-    onNavigate(id);
-    setQuery('');
-    setFocused(false);
+    finishNavigation(id);
   };
 
   const handleFocus = () => {
@@ -171,9 +170,11 @@ export function LookupBar({
               }
               onFocus={handleFocus}
               onBlur={handleBlur}
-              placeholder={isNumeric ? 'Entry # (e.g. 1035)' : 'Search text or title...'}
+              placeholder={isNumeric ? 'Entry # (1035)' : 'Search text...'}
               aria-label={isNumeric ? 'Lookup entry number' : 'Search tales by text or title'}
-              className="h-10 w-full rounded-xl border pl-9 pr-20 text-sm outline-none transition-colors"
+              className={`h-10 w-full rounded-xl border pl-9 text-base outline-none transition-colors ${
+                query ? 'pr-20' : 'pr-14'
+              }`}
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: focused ? 'var(--accent-gold)' : 'var(--border-subtle)',

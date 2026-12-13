@@ -18,7 +18,7 @@ Roadmap for evolving `Future King` into the **`book-of-tales`** monorepo support
 - Extract shared reader shell, lookup/bookmarks/history, IndexedDB storage (`meta.gameId` & `extras` support), `shouldAutoJump` (`fixed-length` + `unique-prefix`), and `createCodexViteConfig()` into `packages/codex-core`.
 - Migrate Future King into `apps/futureking` preserving `fk-*` localStorage keys, `futureking-codex` IndexedDB store, and 100% feature parity.
 - Modularize `pipeline/` into `pipeline/core/` + `pipeline/games/arthurian/`.
-- Switch deployment workflow to GitHub Actions → Cloudflare Pages (`futureking.sornars.com`).
+- Switch deployment workflow to GitHub Actions → Cloudflare Workers Static Assets (`futureking.sornars.com`).
 
 ### [ ] Phase 2 — `apps/scheherazade` (`scheherazade.sornars.com`) — Book of Tales Reader v1
 - Scaffold `apps/scheherazade` on `@book-of-tales/core`:
@@ -28,7 +28,7 @@ Roadmap for evolving `Future King` into the **`book-of-tales`** monorepo support
   - Original Arabian sample entries (`apps/scheherazade/src/data/sampleTales.ts`).
 - Implement `pipeline/games/scheherazade/`:
   - 2-column Z-Man 2009 Book of Tales OCR prompt + parser + unit tests, validated on a 5–10 page sample before full extraction.
-- Add `deploy-scheherazade` job to `.github/workflows/deploy.yml` targeting Cloudflare Pages project `scheherazade` (`scheherazade.sornars.com`).
+- Add `deploy-scheherazade` job to `.github/workflows/deploy.yml` targeting Cloudflare Worker `scheherazade` (`scheherazade.sornars.com`).
 
 ### [ ] Phase 3 — Arabian Nights Encounter Tables & Reaction Matrices
 - Extract/compile Encounter Tables & Reaction Matrices (`A`–`O`) locally into `tales.json` under `dataset.extras` (so mobile users still import a single `tales.json` into IndexedDB).

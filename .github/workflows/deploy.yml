@@ -1,4 +1,4 @@
-name: CI & Deploy to Cloudflare Pages
+name: CI & Deploy to Cloudflare Workers
 
 on:
   push:
@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages-${{ github.ref }}
+  group: workers-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -59,15 +59,20 @@ jobs:
     if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Download Future King dist artifact
         uses: actions/download-artifact@v4
         with:
           name: futureking-dist
-          path: dist
+          path: apps/futureking/dist
 
-      - name: Deploy Future King to Cloudflare Pages
+      - name: Deploy Future King to Cloudflare Workers
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=futureking
+          wranglerVersion: '4'
+          workingDirectory: apps/futureking
+          command: deploy

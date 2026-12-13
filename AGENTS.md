@@ -19,4 +19,4 @@
 
 ## Git Workflow
 - Always develop new features on a dedicated branch created from `master` (e.g., `feat/<short-name>`) rather than committing directly to `master`.
-- Keep `master` clean for reviewed merges and deployments via GitHub Actions → Cloudflare Pages.
+- Keep `master` clean for reviewed merges and deployments via GitHub Actions → Cloudflare Workers Static Assets.

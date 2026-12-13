@@ -47,15 +47,15 @@ uv sync --extra gemini
 uv run python pipeline/core/run_pipeline.py --game arthurian --start 2 --end 5 --backend gemini
 ```
 
-## Deploying to Cloudflare Pages
+## Deploying to Cloudflare Workers Static Assets
 
 Production builds automatically exclude any local `apps/*/public/tales.json` and `matrices.json` from `dist/` and from the PWA service worker precache so copyrighted prose is never published.
 
-1. **GitHub Actions → Cloudflare Pages**:
-   - Pushing to `master` triggers [.github/workflows/deploy.yml](.github/workflows/deploy.yml), which typechecks, tests, builds all apps, verifies `apps/futureking/dist/tales.json` is absent, and deploys `apps/futureking/dist` to the `futureking` Cloudflare Pages project via `cloudflare/wrangler-action`.
-   - Required GitHub repository secrets: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-2. **DNS Setup (one-time per subdomain)**:
-   - Add a `CNAME` record for `futureking` pointing to `futureking.pages.dev` (and later `scheherazade` → `scheherazade.pages.dev`) in Cloudflare DNS.
+1. **GitHub Actions → Cloudflare Workers**:
+   - Pushing to `master` triggers [.github/workflows/deploy.yml](.github/workflows/deploy.yml), which typechecks, tests, builds all apps, verifies `apps/futureking/dist/tales.json` is absent, and deploys `apps/futureking/dist` via `apps/futureking/wrangler.jsonc` (`wrangler deploy`).
+   - Required GitHub repository secrets: `CLOUDFLARE_API_TOKEN` (with **Workers Scripts: Edit**) and `CLOUDFLARE_ACCOUNT_ID`.
+2. **Custom Domain Setup (one-time per subdomain)**:
+   - In the Cloudflare dashboard, open your Worker (`futureking`, and later `scheherazade`) → **Settings → Domains & Routes → Add → Custom Domain**, and attach `futureking.sornars.com` (and later `scheherazade.sornars.com`).
 3. **Importing Your Codex on Any Device**:
    - Open `https://futureking.sornars.com`, tap the codex pill (`Sample Codex`) in the header, and select your local `tales.json`.
 

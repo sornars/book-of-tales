@@ -3,7 +3,6 @@ import { CodexManagerModal } from './components/CodexManagerModal';
 import { DrawerPanel } from './components/DrawerPanel';
 import { HeaderBar } from './components/HeaderBar';
 import { LookupBar } from './components/LookupBar';
-import { NumpadModal } from './components/NumpadModal';
 import { TableContextBar } from './components/TableContextBar';
 import { TaleView } from './components/TaleView';
 import { SAMPLE_TALES } from './data/sampleTales';
@@ -47,7 +46,6 @@ export function App() {
   const [navStack, setNavStack] = useState<string[]>(() => [getInitialEntryId()]);
   const [navIndex, setNavIndex] = useState<number>(0);
   const [drawerMode, setDrawerMode] = useState<'bookmarks' | 'history' | null>(null);
-  const [numpadOpen, setNumpadOpen] = useState(false);
   const [codexModalOpen, setCodexModalOpen] = useState(false);
 
   const activeId = navStack[navIndex] ?? '1000';
@@ -204,7 +202,6 @@ export function App() {
         onBack={goBack}
         onForward={goForward}
         onNavigate={navigateTo}
-        onOpenNumpad={() => setNumpadOpen(true)}
       />
 
       {skillAssistEnabled && (
@@ -229,14 +226,6 @@ export function App() {
           onOpenCodexManager={() => setCodexModalOpen(true)}
         />
       </main>
-
-      <NumpadModal
-        open={numpadOpen}
-        dataset={dataset}
-        availableIds={availableIds}
-        onJump={navigateTo}
-        onClose={() => setNumpadOpen(false)}
-      />
 
       <CodexManagerModal
         open={codexModalOpen}

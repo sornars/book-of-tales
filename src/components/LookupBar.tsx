@@ -1,5 +1,6 @@
-import { ArrowLeft, ArrowRight, Grid3x3, Search, X } from 'lucide-react';
-import { useMemo, useState, type FormEvent } from 'react';
+import { ArrowLeft, ArrowRight, Hash, Search, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { getTaleEntry, normalizeEntryId, searchTales } from '../lib/talesLoader';
 import type { TalesDataset } from '../types/tale';
 
@@ -11,7 +12,6 @@ interface LookupBarProps {
   onBack: () => void;
   onForward: () => void;
   onNavigate: (id: string) => void;
-  onOpenNumpad: () => void;
 }
 
 export function LookupBar({
@@ -22,10 +22,20 @@ export function LookupBar({
   onBack,
   onForward,
   onNavigate,
-  onOpenNumpad,
 }: LookupBarProps) {
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
+  const [searchMode, setSearchMode] = useState<'numeric' | 'text'>('numeric');
+  const inputRef = useRef<HTMLInputElement>(null);
+  const blurTimeoutRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (blurTimeoutRef.current !== null) {
+        window.clearTimeout(blurTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const suggestions = useMemo(() => {
     if (!query.trim()) return [];
@@ -61,6 +71,34 @@ export function LookupBar({
     setQuery('');
     setFocused(false);
   };
+
+  const handleFocus = () => {
+    if (blurTimeoutRef.current !== null) {
+      window.clearTimeout(blurTimeoutRef.current);
+      blurTimeoutRef.current = null;
+    }
+    setFocused(true);
+  };
+
+  const handleBlur = () => {
+    blurTimeoutRef.current = window.setTimeout(() => {
+      setFocused(false);
+      blurTimeoutRef.current = null;
+    }, 150);
+  };
+
+  const toggleSearchMode = () => {
+    const nextMode = searchMode === 'numeric' ? 'text' : 'numeric';
+    flushSync(() => {
+      setSearchMode(nextMode);
+      if (nextMode === 'numeric') {
+        setQuery((prev) => prev.replace(/\D/g, ''));
+      }
+    });
+    inputRef.current?.focus();
+  };
+
+  const isNumeric = searchMode === 'numeric';
 
   return (
     <div
@@ -105,22 +143,36 @@ export function LookupBar({
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="relative flex-1">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2"
-              style={{ color: 'var(--text-muted)' }}
-            />
+          <form onSubmit={handleSubmit} noValidate className="relative flex-1">
+            {isNumeric ? (
+              <Hash
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2"
+                style={{ color: 'var(--text-muted)' }}
+              />
+            ) : (
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2"
+                style={{ color: 'var(--text-muted)' }}
+              />
+            )}
             <input
+              key={searchMode}
+              ref={inputRef}
               type="text"
-              inputMode="search"
+              inputMode={isNumeric ? 'numeric' : 'search'}
+              pattern={isNumeric ? '[0-9]*' : undefined}
+              enterKeyHint={isNumeric ? 'go' : 'search'}
+              autoComplete="off"
+              autoCorrect={isNumeric ? 'off' : undefined}
+              spellCheck={isNumeric ? false : undefined}
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onFocus={() => setFocused(true)}
-              onBlur={() => {
-                setTimeout(() => setFocused(false), 150);
-              }}
-              placeholder="Jump to entry # (e.g. 1035) or keyword..."
-              aria-label="Lookup entry number or keyword"
+              onChange={(e) =>
+                setQuery(isNumeric ? e.target.value.replace(/\D/g, '') : e.target.value)
+              }
+              onFocus={handleFocus}
+              onBlur={handleBlur}
+              placeholder={isNumeric ? 'Entry # (e.g. 1035)' : 'Search text or title...'}
+              aria-label={isNumeric ? 'Lookup entry number' : 'Search tales by text or title'}
               className="h-10 w-full rounded-xl border pl-9 pr-20 text-sm outline-none transition-colors"
               style={{
                 backgroundColor: 'var(--bg-surface)',
@@ -203,17 +255,17 @@ export function LookupBar({
 
           <button
             type="button"
-            onClick={onOpenNumpad}
-            aria-label="Open 4-digit entry keypad"
-            title="Number Keypad"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors hover:opacity-90"
+            onClick={toggleSearchMode}
+            aria-label={isNumeric ? 'Switch to text search' : 'Switch to numeric entry lookup'}
+            title={isNumeric ? 'Switch to text search' : 'Switch to numeric entry lookup'}
+            className="inline-flex h-10 min-w-11 shrink-0 items-center justify-center rounded-xl border px-2.5 text-xs font-bold tracking-wide transition-colors hover:opacity-90"
             style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--accent-gold)',
-              color: 'var(--accent-crimson)',
+              backgroundColor: isNumeric ? 'var(--bg-surface)' : 'var(--accent-gold-soft)',
+              borderColor: isNumeric ? 'var(--border-subtle)' : 'var(--accent-gold)',
+              color: isNumeric ? 'var(--text-secondary)' : 'var(--accent-crimson)',
             }}
           >
-            <Grid3x3 className="h-4 w-4" />
+            {isNumeric ? 'ABC' : '123'}
           </button>
 
           <div className="hidden shrink-0 items-center gap-1 sm:flex">

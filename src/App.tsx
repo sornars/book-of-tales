@@ -193,6 +193,7 @@ export function App() {
           requestedId={activeId}
           dataset={dataset}
           tableContext={tableContext}
+          onUpdateTableContext={setTableContext}
           availableIds={availableIds}
           fontScale={fontScale}
           isBookmarked={bookmarks.includes(activeId)}

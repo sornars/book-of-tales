@@ -69,7 +69,7 @@ Implement **Milestone 2** before **Milestone 3** so the Skill Check Roller reuse
 
 ---
 
-## Milestone 3 — Interactive Skill Check Roller (#5)
+## [x] Milestone 3 — Interactive Skill Check Roller (#5) *(Completed)*
 
 **Goal:** Let players resolve skill checks via digital dice or physical table dice and auto-reveal **only** the matching Success or Failure outcome—preventing accidental spoilers.
 

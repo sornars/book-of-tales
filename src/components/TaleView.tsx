@@ -11,6 +11,7 @@ interface TaleViewProps {
   requestedId: string;
   dataset: TalesDataset;
   tableContext: TableContext;
+  onUpdateTableContext: (next: TableContext) => void;
   availableIds: Set<string>;
   fontScale: FontScale;
   isBookmarked: boolean;
@@ -32,6 +33,7 @@ export function TaleView({
   requestedId,
   dataset,
   tableContext,
+  onUpdateTableContext,
   availableIds,
   fontScale,
   isBookmarked,
@@ -262,6 +264,7 @@ export function TaleView({
               key={entry.id}
               outcomes={entry.outcomes}
               tableContext={tableContext}
+              onUpdateTableContext={onUpdateTableContext}
               availableIds={availableIds}
               onNavigate={onNavigate}
               proseSizeClass={proseSizeClass}

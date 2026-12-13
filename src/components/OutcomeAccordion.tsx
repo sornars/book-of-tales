@@ -1,13 +1,29 @@
-import { ChevronDown, ChevronUp, Eye, EyeOff, ShieldAlert } from 'lucide-react';
-import { useState } from 'react';
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Dices,
+  Eye,
+  EyeOff,
+  ShieldAlert,
+  X,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { evaluateDifficulty, type TableContext } from '../lib/formulaEval';
+import {
+  extractRolledSkillChecks,
+  type SkillCheckPair,
+  type SkillCheckResolution,
+} from '../lib/skillChecks';
 import type { TaleOutcome } from '../types/tale';
 import { LinkedText } from './LinkedText';
 import { RewardPills } from './RewardPills';
+import { SkillCheckModal } from './SkillCheckModal';
 
 interface OutcomeAccordionProps {
   outcomes: TaleOutcome[];
   tableContext: TableContext;
+  onUpdateTableContext: (next: TableContext) => void;
   availableIds: Set<string>;
   onNavigate: (id: string) => void;
   proseSizeClass: string;
@@ -16,11 +32,19 @@ interface OutcomeAccordionProps {
 export function OutcomeAccordion({
   outcomes,
   tableContext,
+  onUpdateTableContext,
   availableIds,
   onNavigate,
   proseSizeClass,
 }: OutcomeAccordionProps) {
   const [openIds, setOpenIds] = useState<Record<string, boolean>>({});
+  const [activeCheck, setActiveCheck] = useState<SkillCheckPair | null>(null);
+  const [resolution, setResolution] = useState<SkillCheckResolution | null>(null);
+
+  const rolledChecks = useMemo(
+    () => extractRolledSkillChecks(outcomes),
+    [outcomes],
+  );
 
   if (outcomes.length === 0) {
     return null;
@@ -78,6 +102,77 @@ export function OutcomeAccordion({
           )}
         </button>
       </div>
+
+      {rolledChecks.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {rolledChecks.map((pair) => {
+            const diffEval = evaluateDifficulty(pair.difficulty, tableContext);
+            const targetText =
+              diffEval?.isDynamic && diffEval.resolved !== null
+                ? `${pair.difficulty} (= ${diffEval.resolved})`
+                : pair.difficulty;
+            return (
+              <button
+                key={pair.key}
+                type="button"
+                onClick={() => setActiveCheck(pair)}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-opacity hover:opacity-90"
+                style={{
+                  backgroundColor: 'var(--accent-crimson)',
+                  borderColor: 'var(--accent-crimson)',
+                  color: '#ffffff',
+                }}
+              >
+                <Dices className="h-3.5 w-3.5" />
+                <span>
+                  {pair.skill} · {targetText}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {resolution && (
+        <div
+          className="flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold"
+          style={{
+            backgroundColor: resolution.passed
+              ? 'var(--accent-gold-soft)'
+              : 'var(--danger-bg)',
+            borderColor: resolution.passed
+              ? 'var(--accent-gold)'
+              : 'var(--accent-crimson)',
+            color: resolution.passed
+              ? 'var(--text-primary)'
+              : 'var(--danger-text)',
+          }}
+        >
+          <div className="flex items-center gap-2">
+            {resolution.passed ? (
+              <CheckCircle2
+                className="h-4 w-4 shrink-0"
+                style={{ color: 'var(--accent-crimson)' }}
+              />
+            ) : (
+              <ShieldAlert className="h-4 w-4 shrink-0" />
+            )}
+            <span>
+              {resolution.skill}: Die {resolution.dieRoll} + Rank {resolution.skillRank} ={' '}
+              <strong>{resolution.total}</strong> vs Target {resolution.target} ·{' '}
+              <strong>{resolution.passed ? 'Success!' : 'Failure'}</strong>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setResolution(null)}
+            aria-label="Dismiss skill check result"
+            className="rounded p-1 opacity-75 hover:opacity-100"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       <div className="space-y-2.5">
         {outcomes.map((outcome) => {
@@ -202,6 +297,17 @@ export function OutcomeAccordion({
           );
         })}
       </div>
+
+      <SkillCheckModal
+        pair={activeCheck}
+        tableContext={tableContext}
+        onUpdateTableContext={onUpdateTableContext}
+        onResolved={(res) => {
+          setResolution(res);
+          setOpenIds(res.matchedOutcomeId ? { [res.matchedOutcomeId]: true } : {});
+        }}
+        onClose={() => setActiveCheck(null)}
+      />
     </section>
   );
 }

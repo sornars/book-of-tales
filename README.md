@@ -57,3 +57,5 @@ uv run python pipeline/run_pipeline.py --start 2 --end 5 --backend gemini
 - `public/` — Static assets (`icon.svg`) and optional local `tales.json`
 - `pipeline/` — Local Python extraction, OCR, parsing, and verification scripts
 - `data/` — Gitignored local workspace for the source PDF, extracted page JPEGs, OCR JSONs, and parse reports
+
+See [ROADMAP.md](ROADMAP.md) for upcoming table features (mobile keypad & LAN hosting, Location `#` / Age `#` auto-calculator, and interactive skill check roller).

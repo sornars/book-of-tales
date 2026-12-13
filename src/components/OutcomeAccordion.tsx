@@ -193,7 +193,7 @@ export function OutcomeAccordion({
               ref={(el) => {
                 itemRefs.current[outcome.id] = el;
               }}
-              className="overflow-hidden rounded-xl border transition-colors"
+              className="overflow-hidden rounded-lg border transition-colors"
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: isOpen ? 'var(--accent-gold)' : 'var(--border-subtle)',
@@ -221,10 +221,11 @@ export function OutcomeAccordion({
                       {outcome.difficulty && (
                         <span className="inline-flex items-center gap-1">
                           <span
-                            className="inline-flex min-w-6 items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold"
+                            className="inline-flex h-6 min-w-6 items-center justify-center rounded-full border px-2 text-xs font-bold"
                             style={{
-                              backgroundColor: 'var(--bg-banner)',
-                              color: 'var(--text-banner)',
+                              backgroundColor: 'var(--bg-medallion)',
+                              color: 'var(--text-medallion)',
+                              borderColor: 'var(--border-medallion)',
                             }}
                           >
                             {outcome.difficulty}

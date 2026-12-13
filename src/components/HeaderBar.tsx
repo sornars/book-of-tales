@@ -39,18 +39,18 @@ export function HeaderBar({
 
   return (
     <header
-      className="border-b px-3 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-5"
-      style={{
-        backgroundColor: 'var(--bg-surface)',
-        borderColor: 'var(--border-subtle)',
-      }}
+      className="codex-leather-header border-b-2 px-3 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-5"
+      style={{ borderColor: 'var(--accent-gold)' }}
     >
       <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h1
-              className="font-display truncate text-base font-bold tracking-wide sm:text-lg"
-              style={{ color: 'var(--accent-crimson)' }}
+              className="font-display truncate text-base font-bold uppercase tracking-wider sm:text-lg"
+              style={{
+                color: 'var(--text-leather)',
+                textShadow: '0 1px 2px rgba(0, 0, 0, 0.45)',
+              }}
             >
               Future King
             </h1>
@@ -60,16 +60,18 @@ export function HeaderBar({
               title="Manage or import local tales.json"
               className="inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-opacity hover:opacity-85"
               style={{
-                backgroundColor: isFull ? 'var(--accent-gold-soft)' : 'var(--bg-elevated)',
-                borderColor: isFull ? 'var(--accent-gold)' : 'var(--border-subtle)',
-                color: 'var(--text-secondary)',
+                backgroundColor: 'var(--bg-leather-btn)',
+                borderColor: isFull
+                  ? 'var(--accent-gold)'
+                  : 'var(--border-leather-btn)',
+                color: 'var(--text-leather)',
               }}
             >
               <Database className="h-3 w-3" />
               <span>{originLabel}</span>
             </button>
           </div>
-          <p className="truncate text-xs" style={{ color: 'var(--text-muted)' }}>
+          <p className="truncate text-xs" style={{ color: 'var(--text-leather-muted)' }}>
             Book of Tales Companion
           </p>
         </div>
@@ -80,18 +82,21 @@ export function HeaderBar({
             onClick={onOpenBookmarks}
             aria-label="Open bookmarks"
             title="Bookmarks"
-            className="relative inline-flex h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors hover:opacity-90"
+            className="relative inline-flex h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-opacity hover:opacity-90"
             style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--text-primary)',
+              backgroundColor: 'var(--bg-leather-btn)',
+              borderColor: 'var(--border-leather-btn)',
+              color: 'var(--text-leather)',
             }}
           >
             <Bookmark className="h-4 w-4" />
             {bookmarkCount > 0 && (
               <span
-                className="rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"
-                style={{ backgroundColor: 'var(--accent-crimson)' }}
+                className="rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none"
+                style={{
+                  backgroundColor: 'var(--accent-gold)',
+                  color: '#1e1a16',
+                }}
               >
                 {bookmarkCount}
               </span>
@@ -103,11 +108,11 @@ export function HeaderBar({
             onClick={onOpenHistory}
             aria-label="Open navigation history"
             title="History"
-            className="relative inline-flex h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors hover:opacity-90"
+            className="relative inline-flex h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-opacity hover:opacity-90"
             style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--text-primary)',
+              backgroundColor: 'var(--bg-leather-btn)',
+              borderColor: 'var(--border-leather-btn)',
+              color: 'var(--text-leather)',
             }}
           >
             <History className="h-4 w-4" />
@@ -115,8 +120,8 @@ export function HeaderBar({
               <span
                 className="rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none"
                 style={{
-                  backgroundColor: 'var(--accent-gold-soft)',
-                  color: 'var(--text-primary)',
+                  backgroundColor: 'rgba(243, 215, 137, 0.22)',
+                  color: 'var(--text-leather)',
                 }}
               >
                 {historyCount}
@@ -129,17 +134,15 @@ export function HeaderBar({
             onClick={onOpenSettings}
             aria-label="Open reader and table settings"
             title="Settings"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:opacity-90"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-opacity hover:opacity-90"
             style={{
               backgroundColor: hasActiveHelper
-                ? 'var(--accent-gold-soft)'
-                : 'var(--bg-elevated)',
+                ? 'rgba(196, 154, 69, 0.28)'
+                : 'var(--bg-leather-btn)',
               borderColor: hasActiveHelper
                 ? 'var(--accent-gold)'
-                : 'var(--border-subtle)',
-              color: hasActiveHelper
-                ? 'var(--accent-crimson)'
-                : 'var(--text-primary)',
+                : 'var(--border-leather-btn)',
+              color: 'var(--text-leather)',
             }}
           >
             <Settings className="h-4 w-4" />

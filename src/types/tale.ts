@@ -42,7 +42,10 @@ export type ThemeMode = 'system' | 'parchment' | 'candlelight';
 export type ResolvedTheme = 'parchment' | 'candlelight';
 export type FontScale = 'sm' | 'md' | 'lg';
 
+export type RibbonColor = 'crimson' | 'azure' | 'verdant' | 'gold';
+
 export interface BookmarkItem {
   id: string;
   note?: string;
+  color?: RibbonColor;
 }

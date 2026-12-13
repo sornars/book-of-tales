@@ -1,7 +1,8 @@
-import { AlertTriangle, ArrowLeft, ChevronRight, FileUp, Sparkles } from 'lucide-react';
+import { ArrowLeft, ChevronRight, FileUp } from 'lucide-react';
 import type { TableContext } from '../lib/formulaEval';
 import { findNearestEntries } from '../lib/talesLoader';
-import type { FontScale, TaleEntry, TalesDataset } from '../types/tale';
+import type { FontScale, RibbonColor, TaleEntry, TalesDataset } from '../types/tale';
+import { CornerFiligree, WavyInkDivider } from './CodexOrnaments';
 import { LinkedText } from './LinkedText';
 import { OutcomeAccordion } from './OutcomeAccordion';
 import { RewardPills } from './RewardPills';
@@ -17,6 +18,7 @@ interface TaleViewProps {
   availableIds: Set<string>;
   fontScale: FontScale;
   isBookmarked: boolean;
+  bookmarkColor?: RibbonColor;
   canGoBack: boolean;
   previousId?: string | null;
   onToggleBookmark: () => void;
@@ -31,6 +33,10 @@ const PROSE_SCALE_CLASSES: Record<FontScale, string> = {
   lg: 'text-xl sm:text-[21px]',
 };
 
+function startsWithLetter(text: string): boolean {
+  return /^["'“‘(\[]?[A-Za-z]/.test(text.trim());
+}
+
 export function TaleView({
   entry,
   requestedId,
@@ -41,6 +47,7 @@ export function TaleView({
   availableIds,
   fontScale,
   isBookmarked,
+  bookmarkColor = 'crimson',
   canGoBack,
   previousId = null,
   onToggleBookmark,
@@ -54,13 +61,14 @@ export function TaleView({
     const nearest = findNearestEntries(dataset, requestedId, 4);
     return (
       <div
-        className="rounded-2xl border p-6 text-center"
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-subtle)',
-          boxShadow: 'var(--shadow-card)',
-        }}
+        className="codex-folio-card relative rounded-lg border p-6 text-center"
+        style={{ borderColor: 'var(--border-strong)' }}
       >
+        <CornerFiligree className="absolute left-2 top-2" />
+        <CornerFiligree className="absolute right-2 top-2 rotate-90" />
+        <CornerFiligree className="absolute bottom-2 left-2 -rotate-90" />
+        <CornerFiligree className="absolute bottom-2 right-2 rotate-180" />
+
         <h2
           className="font-display text-xl font-bold"
           style={{ color: 'var(--accent-crimson)' }}
@@ -157,9 +165,9 @@ export function TaleView({
   }
 
   return (
-    <article className="space-y-5">
+    <article className="space-y-4">
       {canGoBack && previousId && (
-        <div className="-mb-2">
+        <div>
           <button
             type="button"
             onClick={onBack}
@@ -178,45 +186,58 @@ export function TaleView({
         </div>
       )}
 
-      <TaleBanner
-        entry={entry}
-        isBookmarked={isBookmarked}
-        onToggleBookmark={onToggleBookmark}
-      />
-
-      {entry.condition && (
-        <aside
-          className="flex items-start gap-3 rounded-xl border p-4"
-          style={{
-            backgroundColor: 'var(--accent-gold-soft)',
-            borderColor: 'var(--accent-gold)',
-          }}
-        >
-          <AlertTriangle
-            className="mt-0.5 h-5 w-5 shrink-0"
-            style={{ color: 'var(--accent-crimson)' }}
-          />
-          <div className="font-serif-tale text-base font-semibold leading-snug sm:text-lg">
-            <LinkedText
-              text={entry.condition}
-              availableIds={availableIds}
-              onNavigate={onNavigate}
-            />
-          </div>
-        </aside>
-      )}
-
       <div
-        className="rounded-2xl border p-5 sm:p-6"
-        style={{
-          backgroundColor: 'var(--bg-surface)',
-          borderColor: 'var(--border-subtle)',
-          boxShadow: 'var(--shadow-card)',
-        }}
+        className="codex-folio-card relative rounded-lg border px-4 pb-6 pt-3 sm:px-7 sm:pb-7 sm:pt-4"
+        style={{ borderColor: 'var(--border-strong)' }}
       >
-        <div className={`font-serif-tale space-y-4 leading-relaxed ${proseSizeClass}`}>
+        <CornerFiligree className="absolute left-2 top-2" />
+        <CornerFiligree className="absolute bottom-2 left-2 -rotate-90" />
+        <CornerFiligree className="absolute bottom-2 right-2 rotate-180" />
+
+        <TaleBanner
+          entry={entry}
+          isBookmarked={isBookmarked}
+          bookmarkColor={bookmarkColor}
+          onToggleBookmark={onToggleBookmark}
+        />
+
+        {entry.condition && (
+          <aside
+            className="mt-4 rounded-lg border-x border-y-2 px-3.5 py-3"
+            style={{
+              backgroundColor: 'var(--accent-gold-soft)',
+              borderColor: 'var(--accent-gold)',
+              borderLeftColor: 'var(--accent-crimson)',
+              borderRightColor: 'var(--accent-crimson)',
+            }}
+          >
+            <div className="flex items-start gap-2.5">
+              <span
+                className="mt-0.5 shrink-0 text-sm font-bold"
+                style={{ color: 'var(--accent-crimson)' }}
+                aria-hidden="true"
+              >
+                ❖
+              </span>
+              <div className="font-serif-tale text-base font-semibold leading-snug sm:text-lg">
+                <LinkedText
+                  text={entry.condition}
+                  availableIds={availableIds}
+                  onNavigate={onNavigate}
+                />
+              </div>
+            </div>
+          </aside>
+        )}
+
+        <div className={`font-serif-tale mt-4 space-y-4 leading-relaxed ${proseSizeClass}`}>
           {entry.paragraphs.map((paragraph, index) => (
-            <p key={index}>
+            <p
+              key={index}
+              className={
+                index === 0 && startsWithLetter(paragraph) ? 'codex-dropcap' : undefined
+              }
+            >
               <LinkedText
                 text={paragraph}
                 availableIds={availableIds}
@@ -255,7 +276,7 @@ export function TaleView({
                   key={`${choice.targetId}-${index}`}
                   type="button"
                   onClick={() => onNavigate(choice.targetId)}
-                  className="group flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-all hover:translate-x-0.5"
+                  className="group flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border px-4 py-3 text-left transition-all hover:translate-x-0.5"
                   style={{
                     backgroundColor: 'var(--bg-elevated)',
                     borderColor: choice.requiresCondition
@@ -265,11 +286,13 @@ export function TaleView({
                 >
                   <div className="flex items-start gap-2.5">
                     {choice.requiresCondition && (
-                      <Sparkles
-                        className="mt-1 h-4 w-4 shrink-0"
-                        style={{ color: 'var(--accent-gold)' }}
+                      <span
+                        className="mt-0.5 shrink-0 text-sm font-bold"
+                        style={{ color: 'var(--accent-crimson)' }}
                         aria-label="Special or conditional choice"
-                      />
+                      >
+                        ❖
+                      </span>
                     )}
                     <span className="font-serif-tale text-base italic leading-snug sm:text-lg">
                       {choice.text}
@@ -277,13 +300,15 @@ export function TaleView({
                   </div>
 
                   <span
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 font-sans text-xs font-bold"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-md border px-2.5 py-1 font-sans text-xs font-bold"
                     style={{
                       backgroundColor: targetAvailable
                         ? 'var(--accent-crimson)'
                         : 'var(--bg-surface)',
+                      borderColor: targetAvailable
+                        ? 'var(--accent-gold)'
+                        : 'var(--border-subtle)',
                       color: targetAvailable ? '#ffffff' : 'var(--text-secondary)',
-                      border: targetAvailable ? 'none' : '1px solid var(--border-subtle)',
                     }}
                   >
                     <span>
@@ -299,9 +324,7 @@ export function TaleView({
 
         {(entry.skillPrompt || entry.outcomes.length > 0) && (
           <div className="mt-6 space-y-4">
-            <div className="wavy-divider" aria-hidden="true">
-              <span className="text-xs font-semibold tracking-widest">✦</span>
-            </div>
+            <WavyInkDivider />
 
             {entry.skillPrompt && (
               <p

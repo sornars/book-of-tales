@@ -1,8 +1,14 @@
 import { Check, Pencil, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useModalBehavior } from '../hooks/useModalBehavior';
+import {
+  RIBBON_COLOR_OPTIONS,
+  RIBBON_PALETTES,
+  normalizeRibbonColor,
+} from '../lib/bookmarks';
 import { getTaleEntry } from '../lib/talesLoader';
-import type { BookmarkItem, TalesDataset } from '../types/tale';
+import type { BookmarkItem, RibbonColor, TalesDataset } from '../types/tale';
+import { MiniRibbonIcon } from './CodexOrnaments';
 
 interface DrawerPanelProps {
   mode: 'bookmarks' | 'history' | null;
@@ -11,6 +17,7 @@ interface DrawerPanelProps {
   activeId: string;
   onSelect: (id: string) => void;
   onUpdateNote?: (id: string, note: string) => void;
+  onUpdateColor?: (id: string, color: RibbonColor) => void;
   onRemoveItem?: (id: string) => void;
   onClearAll?: () => void;
   onClose: () => void;
@@ -23,6 +30,7 @@ export function DrawerPanel({
   activeId,
   onSelect,
   onUpdateNote,
+  onUpdateColor,
   onRemoveItem,
   onClearAll,
   onClose,
@@ -167,6 +175,9 @@ export function DrawerPanel({
                         className="min-w-0 flex-1 text-left"
                       >
                         <div className="flex items-center gap-2">
+                          {mode === 'bookmarks' && (
+                            <MiniRibbonIcon color={normalizeRibbonColor(item.color)} />
+                          )}
                           <span
                             className="font-display text-sm font-bold"
                             style={{ color: 'var(--accent-crimson)' }}
@@ -241,40 +252,85 @@ export function DrawerPanel({
                     </div>
 
                     {isEditing && (
-                      <div className="mt-2 flex items-center gap-1.5">
-                        <input
-                          type="text"
-                          value={draftNote}
-                          onChange={(e) => setDraftNote(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              commitEdit(item.id);
-                            } else if (e.key === 'Escape') {
-                              e.nativeEvent.stopPropagation();
-                              cancelEdit();
-                            }
-                          }}
-                          maxLength={60}
-                          autoFocus
-                          placeholder="Quest or knight note..."
-                          aria-label={`Bookmark note for ${item.id}`}
-                          className="h-9 min-w-0 flex-1 rounded-lg border px-2.5 text-base outline-none sm:text-sm"
-                          style={{
-                            backgroundColor: 'var(--bg-surface)',
-                            borderColor: 'var(--accent-gold)',
-                            color: 'var(--text-primary)',
-                          }}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => commitEdit(item.id)}
-                          aria-label="Save note"
-                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white"
-                          style={{ backgroundColor: 'var(--accent-crimson)' }}
-                        >
-                          <Check className="h-4 w-4" />
-                        </button>
+                      <div className="mt-2 space-y-2">
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={draftNote}
+                            onChange={(e) => setDraftNote(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                commitEdit(item.id);
+                              } else if (e.key === 'Escape') {
+                                e.nativeEvent.stopPropagation();
+                                cancelEdit();
+                              }
+                            }}
+                            maxLength={60}
+                            autoFocus
+                            placeholder="Quest or knight note..."
+                            aria-label={`Bookmark note for ${item.id}`}
+                            className="h-9 min-w-0 flex-1 rounded-lg border px-2.5 text-base outline-none sm:text-sm"
+                            style={{
+                              backgroundColor: 'var(--bg-surface)',
+                              borderColor: 'var(--accent-gold)',
+                              color: 'var(--text-primary)',
+                            }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => commitEdit(item.id)}
+                            aria-label="Save note"
+                            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white"
+                            style={{ backgroundColor: 'var(--accent-crimson)' }}
+                          >
+                            <Check className="h-4 w-4" />
+                          </button>
+                        </div>
+
+                        {onUpdateColor && (
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className="text-[11px] font-medium"
+                              style={{ color: 'var(--text-muted)' }}
+                            >
+                              Ribbon:
+                            </span>
+                            <div
+                              className="flex flex-1 gap-1"
+                              role="group"
+                              aria-label={`Ribbon color for ${item.id}`}
+                            >
+                              {RIBBON_COLOR_OPTIONS.map((colorKey) => {
+                                const palette = RIBBON_PALETTES[colorKey];
+                                const activeColor =
+                                  normalizeRibbonColor(item.color) === colorKey;
+                                return (
+                                  <button
+                                    key={colorKey}
+                                    type="button"
+                                    aria-pressed={activeColor}
+                                    onClick={() => onUpdateColor(item.id, colorKey)}
+                                    className="flex-1 rounded-md border px-1.5 py-1 text-[11px] font-bold transition-opacity hover:opacity-90"
+                                    style={{
+                                      backgroundColor: palette.main,
+                                      borderColor: activeColor
+                                        ? 'var(--accent-gold)'
+                                        : 'transparent',
+                                      color: colorKey === 'gold' ? '#1e1a16' : '#ffffff',
+                                      boxShadow: activeColor
+                                        ? '0 0 0 1px var(--accent-gold)'
+                                        : 'none',
+                                    }}
+                                  >
+                                    {palette.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
                   </li>

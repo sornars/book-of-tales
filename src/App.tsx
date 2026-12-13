@@ -11,10 +11,12 @@ import { useLocalStorage } from './hooks/useLocalStorage';
 import { useResolvedTheme } from './hooks/useResolvedTheme';
 import { useWakeLock } from './hooks/useWakeLock';
 import {
+  getBookmarkItem,
   hasBookmark,
   normalizeBookmarks,
   removeBookmarkItem,
   toggleBookmarkItem,
+  updateBookmarkColor,
   updateBookmarkNote,
 } from './lib/bookmarks';
 import type { TableContext } from './lib/formulaEval';
@@ -25,7 +27,13 @@ import {
   type CodexOrigin,
 } from './lib/talesLoader';
 import { normalizeThemeMode } from './lib/theme';
-import type { BookmarkItem, FontScale, TalesDataset, ThemeMode } from './types/tale';
+import type {
+  BookmarkItem,
+  FontScale,
+  RibbonColor,
+  TalesDataset,
+  ThemeMode,
+} from './types/tale';
 
 function getInitialEntryId(): string {
   const hash = normalizeEntryId(window.location.hash);
@@ -90,7 +98,7 @@ export function App() {
     if (metaTheme) {
       metaTheme.setAttribute(
         'content',
-        resolvedTheme === 'candlelight' ? '#1e1916' : '#fbf7ed',
+        resolvedTheme === 'candlelight' ? '#2c1816' : '#6d1b20',
       );
     }
   }, [resolvedTheme]);
@@ -228,6 +236,13 @@ export function App() {
     [setBookmarks],
   );
 
+  const handleUpdateBookmarkColor = useCallback(
+    (id: string, color: RibbonColor) => {
+      setBookmarks((prev) => updateBookmarkColor(normalizeBookmarks(prev), id, color));
+    },
+    [setBookmarks],
+  );
+
   const removeBookmark = useCallback(
     (id: string) => {
       setBookmarks((prev) => removeBookmarkItem(normalizeBookmarks(prev), id));
@@ -255,6 +270,7 @@ export function App() {
   }, []);
 
   const activeEntry = getTaleEntry(dataset, activeId);
+  const activeBookmark = getBookmarkItem(bookmarks, activeId);
 
   return (
     <div className="min-h-dvh pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
@@ -299,6 +315,7 @@ export function App() {
           availableIds={availableIds}
           fontScale={fontScale}
           isBookmarked={hasBookmark(bookmarks, activeId)}
+          bookmarkColor={activeBookmark?.color ?? 'crimson'}
           canGoBack={navIndex > 0}
           previousId={previousId}
           onToggleBookmark={toggleBookmark}
@@ -346,6 +363,9 @@ export function App() {
         onSelect={navigateTo}
         onUpdateNote={
           drawerMode === 'bookmarks' ? handleUpdateBookmarkNote : undefined
+        }
+        onUpdateColor={
+          drawerMode === 'bookmarks' ? handleUpdateBookmarkColor : undefined
         }
         onRemoveItem={
           drawerMode === 'bookmarks'

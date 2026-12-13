@@ -8,6 +8,7 @@ import { TableContextBar } from './components/TableContextBar';
 import { TaleView } from './components/TaleView';
 import { SAMPLE_TALES } from './data/sampleTales';
 import { useLocalStorage } from './hooks/useLocalStorage';
+import { useResolvedTheme } from './hooks/useResolvedTheme';
 import type { TableContext } from './lib/formulaEval';
 import {
   getTaleEntry,
@@ -15,6 +16,7 @@ import {
   normalizeEntryId,
   type CodexOrigin,
 } from './lib/talesLoader';
+import { nextThemeMode, normalizeThemeMode } from './lib/theme';
 import type { FontScale, TalesDataset, ThemeMode } from './types/tale';
 
 function getInitialEntryId(): string {
@@ -25,7 +27,13 @@ function getInitialEntryId(): string {
 export function App() {
   const [dataset, setDataset] = useState<TalesDataset>(SAMPLE_TALES);
   const [codexOrigin, setCodexOrigin] = useState<CodexOrigin>('sample');
-  const [theme, setTheme] = useLocalStorage<ThemeMode>('fk-theme', 'parchment');
+  const [rawTheme, setTheme] = useLocalStorage<ThemeMode>('fk-theme', 'system');
+  const theme = normalizeThemeMode(rawTheme);
+  const resolvedTheme = useResolvedTheme(theme);
+  const [skillAssistEnabled, setSkillAssistEnabled] = useLocalStorage<boolean>(
+    'fk-skill-assist',
+    false,
+  );
   const [fontScale, setFontScale] = useLocalStorage<FontScale>('fk-font-scale', 'md');
   const [bookmarks, setBookmarks] = useLocalStorage<string[]>('fk-bookmarks', []);
   const [historyTrail, setHistoryTrail] = useLocalStorage<string[]>('fk-history', [
@@ -45,8 +53,8 @@ export function App() {
   const activeId = navStack[navIndex] ?? '1000';
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-  }, [theme]);
+    document.documentElement.setAttribute('data-theme', resolvedTheme);
+  }, [resolvedTheme]);
 
   useEffect(() => {
     let active = true;
@@ -122,8 +130,12 @@ export function App() {
   }, [navIndex, navStack.length]);
 
   const toggleTheme = useCallback(() => {
-    setTheme((prev) => (prev === 'parchment' ? 'candlelight' : 'parchment'));
+    setTheme((prev) => nextThemeMode(normalizeThemeMode(prev)));
   }, [setTheme]);
+
+  const toggleSkillAssist = useCallback(() => {
+    setSkillAssistEnabled((prev) => !prev);
+  }, [setSkillAssistEnabled]);
 
   const cycleFontScale = useCallback(() => {
     setFontScale((prev) => (prev === 'sm' ? 'md' : prev === 'md' ? 'lg' : 'sm'));
@@ -171,7 +183,10 @@ export function App() {
         dataset={dataset}
         codexOrigin={codexOrigin}
         theme={theme}
+        resolvedTheme={resolvedTheme}
         onToggleTheme={toggleTheme}
+        skillAssistEnabled={skillAssistEnabled}
+        onToggleSkillAssist={toggleSkillAssist}
         fontScale={fontScale}
         onCycleFontScale={cycleFontScale}
         bookmarkCount={bookmarks.length}
@@ -192,13 +207,16 @@ export function App() {
         onOpenNumpad={() => setNumpadOpen(true)}
       />
 
-      <TableContextBar value={tableContext} onChange={setTableContext} />
+      {skillAssistEnabled && (
+        <TableContextBar value={tableContext} onChange={setTableContext} />
+      )}
 
       <main className="mx-auto max-w-3xl px-3 pt-4 sm:px-5 sm:pt-6">
         <TaleView
           entry={activeEntry}
           requestedId={activeId}
           dataset={dataset}
+          skillAssistEnabled={skillAssistEnabled}
           tableContext={tableContext}
           onUpdateTableContext={setTableContext}
           availableIds={availableIds}

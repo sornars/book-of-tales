@@ -10,6 +10,7 @@ interface TaleViewProps {
   entry: TaleEntry | undefined;
   requestedId: string;
   dataset: TalesDataset;
+  skillAssistEnabled: boolean;
   tableContext: TableContext;
   onUpdateTableContext: (next: TableContext) => void;
   availableIds: Set<string>;
@@ -32,6 +33,7 @@ export function TaleView({
   entry,
   requestedId,
   dataset,
+  skillAssistEnabled,
   tableContext,
   onUpdateTableContext,
   availableIds,
@@ -177,6 +179,7 @@ export function TaleView({
           <RewardPills
             rewards={entry.rewards}
             tableContext={tableContext}
+            showComputed={skillAssistEnabled}
             availableIds={availableIds}
             onNavigate={onNavigate}
             className="mt-4"
@@ -263,6 +266,7 @@ export function TaleView({
             <OutcomeAccordion
               key={entry.id}
               outcomes={entry.outcomes}
+              skillAssistEnabled={skillAssistEnabled}
               tableContext={tableContext}
               onUpdateTableContext={onUpdateTableContext}
               availableIds={availableIds}

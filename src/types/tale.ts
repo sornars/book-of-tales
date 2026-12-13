@@ -38,5 +38,6 @@ export interface TalesDataset {
   entries: Record<string, TaleEntry>;
 }
 
-export type ThemeMode = 'parchment' | 'candlelight';
+export type ThemeMode = 'system' | 'parchment' | 'candlelight';
+export type ResolvedTheme = 'parchment' | 'candlelight';
 export type FontScale = 'sm' | 'md' | 'lg';

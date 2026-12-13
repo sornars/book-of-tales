@@ -1,12 +1,15 @@
-import { Bookmark, Database, History, Moon, Sun, Type } from 'lucide-react';
+import { Bookmark, Database, Dices, History, Monitor, Moon, Sun, Type } from 'lucide-react';
 import type { CodexOrigin } from '../lib/talesLoader';
-import type { FontScale, TalesDataset, ThemeMode } from '../types/tale';
+import type { FontScale, ResolvedTheme, TalesDataset, ThemeMode } from '../types/tale';
 
 interface HeaderBarProps {
   dataset: TalesDataset;
   codexOrigin: CodexOrigin;
   theme: ThemeMode;
+  resolvedTheme: ResolvedTheme;
   onToggleTheme: () => void;
+  skillAssistEnabled: boolean;
+  onToggleSkillAssist: () => void;
   fontScale: FontScale;
   onCycleFontScale: () => void;
   bookmarkCount: number;
@@ -26,7 +29,10 @@ export function HeaderBar({
   dataset,
   codexOrigin,
   theme,
+  resolvedTheme,
   onToggleTheme,
+  skillAssistEnabled,
+  onToggleSkillAssist,
   fontScale,
   onCycleFontScale,
   bookmarkCount,
@@ -43,6 +49,17 @@ export function HeaderBar({
         ? `Local Codex · ${dataset.meta.entryCount}`
         : `Sample Codex · ${dataset.meta.entryCount}`;
 
+  const themeLabel =
+    theme === 'system'
+      ? `Theme: System (${resolvedTheme === 'candlelight' ? 'Dark' : 'Light'}) — click for Parchment`
+      : theme === 'parchment'
+        ? 'Theme: Parchment (Light) — click for Candlelight'
+        : 'Theme: Candlelight (Dark) — click for System';
+
+  const skillAssistLabel = skillAssistEnabled
+    ? 'Skill check & # calculator helpers: On (click to disable)'
+    : 'Skill check & # calculator helpers: Off (click to enable)';
+
   return (
     <header
       className="border-b px-3 py-2.5 sm:px-5"
@@ -51,7 +68,7 @@ export function HeaderBar({
         borderColor: 'var(--border-subtle)',
       }}
     >
-      <div className="mx-auto flex max-w-3xl items-center justify-between gap-2">
+      <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <h1
@@ -100,12 +117,8 @@ export function HeaderBar({
           <button
             type="button"
             onClick={onToggleTheme}
-            aria-label={
-              theme === 'parchment'
-                ? 'Switch to Candlelight dark theme'
-                : 'Switch to Parchment light theme'
-            }
-            title={theme === 'parchment' ? 'Candlelight Mode' : 'Parchment Mode'}
+            aria-label={themeLabel}
+            title={themeLabel}
             className="inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:opacity-90"
             style={{
               backgroundColor: 'var(--bg-elevated)',
@@ -113,11 +126,35 @@ export function HeaderBar({
               color: 'var(--text-primary)',
             }}
           >
-            {theme === 'parchment' ? (
-              <Moon className="h-4 w-4" />
-            ) : (
+            {theme === 'system' ? (
+              <Monitor className="h-4 w-4" />
+            ) : theme === 'parchment' ? (
               <Sun className="h-4 w-4" />
+            ) : (
+              <Moon className="h-4 w-4" />
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleSkillAssist}
+            aria-pressed={skillAssistEnabled}
+            aria-label={skillAssistLabel}
+            title={skillAssistLabel}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:opacity-90"
+            style={{
+              backgroundColor: skillAssistEnabled
+                ? 'var(--accent-gold-soft)'
+                : 'var(--bg-elevated)',
+              borderColor: skillAssistEnabled
+                ? 'var(--accent-gold)'
+                : 'var(--border-subtle)',
+              color: skillAssistEnabled
+                ? 'var(--accent-crimson)'
+                : 'var(--text-muted)',
+            }}
+          >
+            <Dices className="h-4 w-4" />
           </button>
 
           <button

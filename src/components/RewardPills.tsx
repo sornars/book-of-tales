@@ -4,6 +4,7 @@ import { LinkedText } from './LinkedText';
 interface RewardPillsProps {
   rewards: string[];
   tableContext: TableContext;
+  showComputed?: boolean;
   availableIds: Set<string>;
   onNavigate: (id: string) => void;
   className?: string;
@@ -12,6 +13,7 @@ interface RewardPillsProps {
 export function RewardPills({
   rewards,
   tableContext,
+  showComputed = false,
   availableIds,
   onNavigate,
   className = '',
@@ -21,7 +23,7 @@ export function RewardPills({
   return (
     <div className={`flex flex-wrap gap-1.5 ${className}`.trim()}>
       {rewards.map((reward, idx) => {
-        const evalResult = evaluateReward(reward, tableContext);
+        const evalResult = showComputed ? evaluateReward(reward, tableContext) : null;
         return (
           <span
             key={idx}

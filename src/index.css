@@ -2,6 +2,7 @@
 
 :root,
 html[data-theme='parchment'] {
+  color-scheme: light;
   --bg-page: #f6f0e2;
   --bg-surface: #fbf7ed;
   --bg-elevated: #efe6d2;
@@ -22,6 +23,7 @@ html[data-theme='parchment'] {
 }
 
 html[data-theme='candlelight'] {
+  color-scheme: dark;
   --bg-page: #151210;
   --bg-surface: #1e1916;
   --bg-elevated: #28211d;
@@ -39,6 +41,30 @@ html[data-theme='candlelight'] {
   --danger-bg: rgba(194, 59, 71, 0.16);
   --danger-text: #f39ca4;
   --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.45);
+}
+
+/* CSP-safe pre-hydration dark fallback matching candlelight variables before React sets data-theme */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg-page: #151210;
+    --bg-surface: #1e1916;
+    --bg-elevated: #28211d;
+    --bg-banner: #0d0a09;
+    --text-banner: #f2dfb7;
+    --text-primary: #efe6d5;
+    --text-secondary: #c4b59f;
+    --text-muted: #938370;
+    --accent-crimson: #c23b47;
+    --accent-crimson-hover: #d84b58;
+    --accent-gold: #d4aa54;
+    --accent-gold-soft: rgba(212, 170, 84, 0.16);
+    --border-subtle: #382e28;
+    --border-strong: #5c4c40;
+    --danger-bg: rgba(194, 59, 71, 0.16);
+    --danger-text: #f39ca4;
+    --shadow-card: 0 4px 18px rgba(0, 0, 0, 0.45);
+  }
 }
 
 body {

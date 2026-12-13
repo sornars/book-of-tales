@@ -22,6 +22,7 @@ import { SkillCheckModal } from './SkillCheckModal';
 
 interface OutcomeAccordionProps {
   outcomes: TaleOutcome[];
+  skillAssistEnabled: boolean;
   tableContext: TableContext;
   onUpdateTableContext: (next: TableContext) => void;
   availableIds: Set<string>;
@@ -31,6 +32,7 @@ interface OutcomeAccordionProps {
 
 export function OutcomeAccordion({
   outcomes,
+  skillAssistEnabled,
   tableContext,
   onUpdateTableContext,
   availableIds,
@@ -103,7 +105,7 @@ export function OutcomeAccordion({
         </button>
       </div>
 
-      {rolledChecks.length > 0 && (
+      {skillAssistEnabled && rolledChecks.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           {rolledChecks.map((pair) => {
             const diffEval = evaluateDifficulty(pair.difficulty, tableContext);
@@ -133,7 +135,7 @@ export function OutcomeAccordion({
         </div>
       )}
 
-      {resolution && (
+      {skillAssistEnabled && resolution && (
         <div
           className="flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold"
           style={{
@@ -177,7 +179,9 @@ export function OutcomeAccordion({
       <div className="space-y-2.5">
         {outcomes.map((outcome) => {
           const isOpen = Boolean(openIds[outcome.id]);
-          const diffEval = evaluateDifficulty(outcome.difficulty, tableContext);
+          const diffEval = skillAssistEnabled
+            ? evaluateDifficulty(outcome.difficulty, tableContext)
+            : null;
           return (
             <div
               key={outcome.id}
@@ -287,6 +291,7 @@ export function OutcomeAccordion({
                   <RewardPills
                     rewards={outcome.rewards}
                     tableContext={tableContext}
+                    showComputed={skillAssistEnabled}
                     availableIds={availableIds}
                     onNavigate={onNavigate}
                     className="pt-1"
@@ -298,16 +303,18 @@ export function OutcomeAccordion({
         })}
       </div>
 
-      <SkillCheckModal
-        pair={activeCheck}
-        tableContext={tableContext}
-        onUpdateTableContext={onUpdateTableContext}
-        onResolved={(res) => {
-          setResolution(res);
-          setOpenIds(res.matchedOutcomeId ? { [res.matchedOutcomeId]: true } : {});
-        }}
-        onClose={() => setActiveCheck(null)}
-      />
+      {skillAssistEnabled && (
+        <SkillCheckModal
+          pair={activeCheck}
+          tableContext={tableContext}
+          onUpdateTableContext={onUpdateTableContext}
+          onResolved={(res) => {
+            setResolution(res);
+            setOpenIds(res.matchedOutcomeId ? { [res.matchedOutcomeId]: true } : {});
+          }}
+          onClose={() => setActiveCheck(null)}
+        />
+      )}
     </section>
   );
 }

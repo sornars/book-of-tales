@@ -1,12 +1,15 @@
 # Raw scanned PDF, extracted pages, OCR intermediates, and parse reports
 /data/
 
-# Generated full Book of Tales dataset (kept local)
+# Generated full Book of Tales datasets (kept local)
 public/tales.json
+apps/*/public/tales.json
+apps/*/public/matrices.json
 
 # Node / Vite
 node_modules/
 dist/
+apps/*/dist/
 .vite/
 
 # Python

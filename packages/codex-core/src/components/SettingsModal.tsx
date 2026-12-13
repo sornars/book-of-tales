@@ -1,0 +1,358 @@
+import {
+  Database,
+  Dices,
+  Monitor,
+  Moon,
+  Settings,
+  Smartphone,
+  Sun,
+  Type,
+  X,
+  Zap,
+} from 'lucide-react';
+import { useCodexConfig } from '../context/CodexConfigContext';
+import { useModalBehavior } from '../hooks/useModalBehavior';
+import type { CodexOrigin } from '../lib/talesLoader';
+import type { FontScale, ResolvedTheme, TalesDataset, ThemeMode } from '../types/tale';
+
+interface SettingsModalProps {
+  open: boolean;
+  onClose: () => void;
+  theme: ThemeMode;
+  resolvedTheme: ResolvedTheme;
+  onSelectTheme: (mode: ThemeMode) => void;
+  fontScale: FontScale;
+  onSelectFontScale: (scale: FontScale) => void;
+  autoJumpEnabled: boolean;
+  onToggleAutoJump: () => void;
+  skillAssistEnabled: boolean;
+  onToggleSkillAssist: () => void;
+  wakeLockEnabled: boolean;
+  wakeLockSupported: boolean;
+  wakeLockActive: boolean;
+  onToggleWakeLock: () => void;
+  dataset: TalesDataset;
+  codexOrigin: CodexOrigin;
+  onOpenCodexManager: () => void;
+}
+
+const THEME_OPTIONS: Array<{
+  id: ThemeMode;
+  label: string;
+  Icon: typeof Monitor;
+}> = [
+  { id: 'system', label: 'System', Icon: Monitor },
+  { id: 'parchment', label: 'Parchment', Icon: Sun },
+  { id: 'candlelight', label: 'Candlelight', Icon: Moon },
+];
+
+const FONT_OPTIONS: Array<{ id: FontScale; label: string; sample: string }> = [
+  { id: 'sm', label: 'Small', sample: 'A-' },
+  { id: 'md', label: 'Medium', sample: 'A' },
+  { id: 'lg', label: 'Large', sample: 'A+' },
+];
+
+function SettingSwitch({
+  checked,
+  disabled = false,
+  onToggle,
+  label,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  onToggle: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onToggle}
+      className="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors disabled:opacity-45"
+      style={{
+        backgroundColor: checked ? 'var(--accent-primary)' : 'var(--bg-surface)',
+        borderColor: checked ? 'var(--accent-primary)' : 'var(--border-strong)',
+      }}
+    >
+      <span
+        className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+          checked ? 'translate-x-6' : 'translate-x-1'
+        }`}
+      />
+    </button>
+  );
+}
+
+export function SettingsModal({
+  open,
+  onClose,
+  theme,
+  resolvedTheme,
+  onSelectTheme,
+  fontScale,
+  onSelectFontScale,
+  autoJumpEnabled,
+  onToggleAutoJump,
+  skillAssistEnabled,
+  onToggleSkillAssist,
+  wakeLockEnabled,
+  wakeLockSupported,
+  wakeLockActive,
+  onToggleWakeLock,
+  dataset,
+  codexOrigin,
+  onOpenCodexManager,
+}: SettingsModalProps) {
+  const {
+    autoJumpMode,
+    autoJumpSettingLabel = 'Auto-jump on exact match',
+    autoJumpSettingDescription = 'Jump immediately when typed digits uniquely match an entry.',
+    tableAssist,
+  } = useCodexConfig();
+  useModalBehavior(open, onClose);
+
+  if (!open) return null;
+
+  const codexLabel =
+    codexOrigin === 'indexeddb'
+      ? 'Stored on device (IndexedDB)'
+      : codexOrigin === 'local-file'
+        ? 'Local dev codex (/tales.json)'
+        : 'Built-in Sample Codex';
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Reader Settings"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-2xl border p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl sm:pb-5"
+        style={{
+          backgroundColor: 'var(--bg-surface)',
+          borderColor: 'var(--border-strong)',
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Settings className="h-5 w-5" style={{ color: 'var(--accent-primary)' }} />
+            <h2
+              className="font-display text-base font-bold tracking-wide"
+              style={{ color: 'var(--accent-primary)' }}
+            >
+              Table & Reader Settings
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close settings"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl border"
+            style={{
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="mt-4 space-y-4">
+          {/* Theme */}
+          <section className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+                Appearance
+              </span>
+              {theme === 'system' && (
+                <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  Using {resolvedTheme === 'candlelight' ? 'Candlelight (Dark)' : 'Parchment (Light)'}
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Theme selection">
+              {THEME_OPTIONS.map(({ id, label, Icon }) => {
+                const active = theme === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onSelectTheme(id)}
+                    className="flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition-colors"
+                    style={{
+                      backgroundColor: active ? 'var(--accent-gold-soft)' : 'var(--bg-elevated)',
+                      borderColor: active ? 'var(--accent-gold)' : 'var(--border-subtle)',
+                      color: active ? 'var(--accent-primary)' : 'var(--text-primary)',
+                    }}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Font Size */}
+          <section className="space-y-1.5">
+            <div className="flex items-center gap-1.5">
+              <Type className="h-3.5 w-3.5" style={{ color: 'var(--text-secondary)' }} />
+              <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+                Reading Text Size
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Reading text size">
+              {FONT_OPTIONS.map(({ id, label, sample }) => {
+                const active = fontScale === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onSelectFontScale(id)}
+                    className="flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition-colors"
+                    style={{
+                      backgroundColor: active ? 'var(--accent-gold-soft)' : 'var(--bg-elevated)',
+                      borderColor: active ? 'var(--accent-gold)' : 'var(--border-subtle)',
+                      color: active ? 'var(--accent-primary)' : 'var(--text-primary)',
+                    }}
+                  >
+                    <span className="font-bold">{sample}</span>
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Toggles */}
+          <section
+            className="divide-y rounded-xl border"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--border-subtle)',
+            }}
+          >
+            {autoJumpMode !== 'manual' && (
+              <div className="flex items-center justify-between gap-3 p-3.5" style={{ borderColor: 'var(--border-subtle)' }}>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <Zap className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+                    <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                      {autoJumpSettingLabel}
+                    </p>
+                  </div>
+                  <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
+                    {autoJumpSettingDescription}
+                  </p>
+                </div>
+                <SettingSwitch
+                  checked={autoJumpEnabled}
+                  onToggle={onToggleAutoJump}
+                  label={autoJumpSettingLabel}
+                />
+              </div>
+            )}
+
+            {tableAssist && (
+              <div className="flex items-center justify-between gap-3 p-3.5" style={{ borderColor: 'var(--border-subtle)' }}>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <Dices className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+                    <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                      {tableAssist.settingLabel}
+                    </p>
+                  </div>
+                  <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
+                    {tableAssist.settingDescription}
+                  </p>
+                </div>
+                <SettingSwitch
+                  checked={skillAssistEnabled}
+                  onToggle={onToggleSkillAssist}
+                  label={tableAssist.settingLabel}
+                />
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-3 p-3.5" style={{ borderColor: 'var(--border-subtle)' }}>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <Smartphone className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+                  <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                    Keep Screen Awake
+                  </p>
+                  {wakeLockEnabled && wakeLockActive && (
+                    <span
+                      className="rounded-full px-1.5 py-0.5 text-[10px] font-bold"
+                      style={{
+                        backgroundColor: 'var(--accent-gold-soft)',
+                        color: 'var(--accent-primary)',
+                      }}
+                    >
+                      Active
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
+                  {wakeLockSupported
+                    ? 'Prevent phone auto-lock while reading entries aloud.'
+                    : 'Not supported by this browser.'}
+                </p>
+              </div>
+              <SettingSwitch
+                checked={wakeLockSupported ? wakeLockEnabled : false}
+                disabled={!wakeLockSupported}
+                onToggle={onToggleWakeLock}
+                label="Keep Screen Awake"
+              />
+            </div>
+          </section>
+
+          {/* Codex Manager shortcut */}
+          <section
+            className="flex items-center justify-between gap-3 rounded-xl border p-3.5"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--border-subtle)',
+            }}
+          >
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <Database className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+                <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                  Book of Tales Codex
+                </p>
+              </div>
+              <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
+                {codexLabel} · {dataset.meta.entryCount.toLocaleString()} entries
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenCodexManager();
+              }}
+              className="shrink-0 rounded-xl border px-3 py-2 text-xs font-bold transition-opacity hover:opacity-90"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--accent-gold)',
+                color: 'var(--accent-primary)',
+              }}
+            >
+              Manage
+            </button>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

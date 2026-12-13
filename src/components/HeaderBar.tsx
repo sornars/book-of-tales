@@ -42,18 +42,18 @@ export function HeaderBar({
       className="codex-leather-header border-b-2 px-3 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-5"
       style={{ borderColor: 'var(--accent-gold)' }}
     >
-      <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <h1
-              className="font-display truncate text-base font-bold uppercase tracking-wider sm:text-lg"
-              style={{
-                color: 'var(--text-leather)',
-                textShadow: '0 1px 2px rgba(0, 0, 0, 0.45)',
-              }}
-            >
-              Future King
-            </h1>
+      <div className="mx-auto flex max-w-3xl flex-nowrap items-center justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <h1
+            className="font-display truncate text-[17px] font-bold uppercase tracking-[0.06em] sm:text-lg"
+            style={{
+              color: 'var(--text-leather)',
+              textShadow: '0 1px 0 rgba(0, 0, 0, 0.35)',
+            }}
+          >
+            Future King
+          </h1>
+          <div className="mt-0.5 flex items-center gap-2">
             <button
               type="button"
               onClick={onOpenCodexManager}
@@ -70,13 +70,16 @@ export function HeaderBar({
               <Database className="h-3 w-3" />
               <span>{originLabel}</span>
             </button>
+            <span
+              className="hidden truncate text-xs sm:inline"
+              style={{ color: 'var(--text-leather-muted)' }}
+            >
+              Book of Tales Companion
+            </span>
           </div>
-          <p className="truncate text-xs" style={{ color: 'var(--text-leather-muted)' }}>
-            Book of Tales Companion
-          </p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={onOpenBookmarks}

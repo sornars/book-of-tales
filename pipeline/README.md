@@ -1,23 +1,23 @@
 # Book of Tales OCR & Indexing Pipeline
 
-This directory contains a 3-stage local Python pipeline that extracts page images from your scanned *Tales of the Arthurian Knights* Book of Tales PDF in `data/`, transcribes the 3-column text, and compiles it into `public/tales.json` for the web app.
+This directory contains a modular 3-stage local Python pipeline that extracts page images from scanned Book of Tales PDFs under `data/<game>/`, transcribes the column text, and compiles it into `apps/<game>/public/tales.json` for local development and IndexedDB import.
 
-> **Privacy & Hygiene:** `data/` and `public/tales.json` are gitignored so the raw PDF, extracted JPEG pages, OCR outputs, and full book text stay strictly local.
+> **Privacy & Hygiene:** `data/` and `apps/*/public/tales.json` are gitignored so raw PDFs, extracted JPEG pages, OCR outputs, and full book text stay strictly local.
 
-## Book Layout Notes
+## Structure
 
-- **PDF Page 1**: Book cover (*Book of Tales*).
-- **PDF Pages 2–385**: Book pages 1–384 (`1000` through `Epilogue`).
-- **3-Column Layout**: Every content page is laid out in 3 vertical columns; entries frequently wrap across column boundaries and page breaks.
-- **Special Typography**:
-  - Entry headers appear as white numbers inside dark ornamental banners (`1000`, `1001`, ..., `Epilogue`).
-  - Skill checks display target numbers inside small dark circles (e.g. `Sword & Shield (5):` or `Honor (3 + Location #):`).
-  - Wavy horizontal dividers (`~~~~`) separate prompts from spoiler-sensitive outcomes.
-  - Rewards appear at the end of outcomes in square brackets separated by pipes (`[Gain 3 Destiny | 1 Martial Skill of your choice]`).
+- `pipeline/core/`
+  - `extract_pages.py` — Shared PDF embedded image extractor (`pdf -> data/<game>/pages/`)
+  - `ocr_runner.py` — Shared Gemini / Tesseract / RapidOCR batch runner & column slicer
+  - `run_pipeline.py` — Unified CLI (`--game arthurian`)
+- `pipeline/games/arthurian/`
+  - `profile.py` — 3-column *Tales of the Arthurian Knights* OCR prompt & paths
+  - `parse_tales.py` — Arthurian Book of Tales parser emitting `meta.gameId = "arthurian"`
+  - `test_parse_tales.py` — Parser unit tests
 
 ## Setup
 
-This pipeline uses [`uv`](https://docs.astral.sh/uv/) and [pyproject.toml](../pyproject.toml) for Python dependency management:
+Python dependencies are managed with [`uv`](https://docs.astral.sh/uv/) via [pyproject.toml](../pyproject.toml):
 
 ```bash
 # Base dependencies (pypdf, pillow)
@@ -29,49 +29,29 @@ uv sync --extra gemini
 # or: uv sync --extra rapidocr
 ```
 
-## Stages
+## Running the Pipeline (`arthurian`)
 
-### 1. Extract Page Images (`extract_pages.py`)
-
-Extracts the embedded page JPEGs directly from the PDF without re-rasterizing:
+Place your scanned *Tales of the Arthurian Knights* PDF in `data/futureking/`. Always test on a small range first before running all pages:
 
 ```bash
-uv run python pipeline/extract_pages.py --start 1 --end 5
+uv run python pipeline/core/run_pipeline.py --game arthurian --start 2 --end 5 --backend gemini
 ```
 
-Outputs `data/pages/page_NNN.jpg` and `data/pages/manifest.json`.
-
-### 2. OCR Pages (`ocr_pages.py`)
-
-Runs OCR on extracted pages into `data/ocr/page_NNN.json`. Supports three backends:
-
-- `gemini` *(recommended)* — Uses a vision model (`gemini-3.5-flash` by default; `gemini-3.5-flash-lite` is also available via `--model`, requires `GEMINI_API_KEY` in env or `.env`). Handles the 3-column flow, inverted black banners, and dark circular difficulty badges cleanly.
-- `tesseract` — Crops each page into 3 column strips and runs local `pytesseract` (`tesseract` binary required).
-- `rapidocr` — Crops each page into 3 column strips and runs local `rapidocr_onnxruntime`.
-
-Always test on a small range first before running all 385 pages:
+Individual stages can also be run directly:
 
 ```bash
-uv run python pipeline/ocr_pages.py --start 2 --end 5 --backend gemini
+# 1. Extract page images
+uv run python pipeline/core/extract_pages.py --pdf data/futureking/book.pdf --out-dir data/futureking/pages --start 1 --end 5
+
+# 2. OCR pages
+uv run python pipeline/core/ocr_runner.py --pages-dir data/futureking/pages --out-dir data/futureking/ocr --start 2 --end 5 --backend gemini
+
+# 3. Parse & index into apps/futureking/public/tales.json
+uv run python pipeline/games/arthurian/parse_tales.py
 ```
 
-The script is resumable: already-processed pages in `data/ocr/` are skipped unless `--force` is passed.
-
-### 3. Parse & Index (`parse_tales.py`)
-
-Stitches multi-column / multi-page OCR output into structured entries and writes:
-
-- `public/tales.json` — Dataset loaded automatically by the Future King PWA.
-- `data/parse_report.json` — Diagnostics showing entry count, missing IDs in the sequence, unresolved `(NNNN)` cross-references, and parser warnings.
+## Running Tests
 
 ```bash
-uv run python pipeline/parse_tales.py
-```
-
-### Unified Runner (`run_pipeline.py`)
-
-Run all 3 stages in one command:
-
-```bash
-uv run python pipeline/run_pipeline.py --start 2 --end 5 --backend gemini
+uv run python -m unittest discover -s pipeline -p "test_*.py"
 ```

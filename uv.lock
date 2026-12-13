@@ -32,6 +32,39 @@ wheels = [
 ]
 
 [[package]]
+name = "book-of-tales-pipeline"
+version = "0.1.0"
+source = { virtual = "." }
+dependencies = [
+    { name = "pillow" },
+    { name = "pypdf" },
+]
+
+[package.optional-dependencies]
+gemini = [
+    { name = "google-genai" },
+]
+rapidocr = [
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
+    { name = "rapidocr-onnxruntime" },
+]
+tesseract = [
+    { name = "pytesseract" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "google-genai", marker = "extra == 'gemini'", specifier = ">=1.0" },
+    { name = "numpy", marker = "extra == 'rapidocr'" },
+    { name = "pillow", specifier = ">=10.0" },
+    { name = "pypdf", specifier = ">=5.0" },
+    { name = "pytesseract", marker = "extra == 'tesseract'", specifier = ">=0.3.13" },
+    { name = "rapidocr-onnxruntime", marker = "extra == 'rapidocr'" },
+]
+provides-extras = ["gemini", "tesseract", "rapidocr"]
+
+[[package]]
 name = "certifi"
 version = "2026.11.20"
 source = { registry = "https://pypi.org/simple" }
@@ -383,39 +416,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/16/5e/b88b67bff5f878109
 wheels = [
     { url = "https://files.pythonhosted.org/packages/e6/7f/bcc7654037a71c703a330be75a85a76b0b548c8d0edbfe092a662d268724/flatbuffers-26.12.11-py3-none-any.whl", hash = "sha256:d66fbef33012bcb895eed8254f91ced8c3d5ef4ed6019ae3fe96195edd53e6b3", size = 30962, upload-time = "2026-12-12T03:56:21.984Z" },
 ]
-
-[[package]]
-name = "futureking-pipeline"
-version = "0.1.0"
-source = { virtual = "." }
-dependencies = [
-    { name = "pillow" },
-    { name = "pypdf" },
-]
-
-[package.optional-dependencies]
-gemini = [
-    { name = "google-genai" },
-]
-rapidocr = [
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-    { name = "rapidocr-onnxruntime" },
-]
-tesseract = [
-    { name = "pytesseract" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "google-genai", marker = "extra == 'gemini'", specifier = ">=1.0" },
-    { name = "numpy", marker = "extra == 'rapidocr'" },
-    { name = "pillow", specifier = ">=10.0" },
-    { name = "pypdf", specifier = ">=5.0" },
-    { name = "pytesseract", marker = "extra == 'tesseract'", specifier = ">=0.3.13" },
-    { name = "rapidocr-onnxruntime", marker = "extra == 'rapidocr'" },
-]
-provides-extras = ["gemini", "tesseract", "rapidocr"]
 
 [[package]]
 name = "google-auth"

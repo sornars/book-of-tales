@@ -1,0 +1,77 @@
+import type { ComponentType, ReactNode } from 'react';
+import type { TaleOutcome, TalesDataset } from './tale';
+
+export interface TextSegment {
+  type: 'text' | 'ref';
+  value: string;
+  id?: string;
+}
+
+export type AutoJumpMode = 'fixed-length' | 'unique-prefix' | 'manual';
+
+export interface ExtraHeaderToolRenderProps {
+  dataset: TalesDataset;
+  activeId: string;
+  onNavigate: (id: string) => void;
+  onClose: () => void;
+}
+
+export interface ExtraHeaderTool {
+  id: string;
+  label: string;
+  ariaLabel?: string;
+  icon: ComponentType<{ className?: string }>;
+  render: (props: ExtraHeaderToolRenderProps) => ReactNode;
+}
+
+export interface OutcomeAssistRenderProps {
+  outcomes: TaleOutcome[];
+  entryId: string;
+  onRevealOutcome: (outcomeId: string | null) => void;
+}
+
+export interface TableAssistConfig {
+  settingLabel: string;
+  settingDescription: string;
+  renderContextBar?: () => ReactNode;
+  renderOutcomeAssist?: (props: OutcomeAssistRenderProps) => ReactNode;
+  renderOutcomeDifficultyExtra?: (outcome: TaleOutcome) => ReactNode;
+  renderRewardExtra?: (reward: string) => ReactNode;
+  Provider?: ComponentType<{ enabled: boolean; children: ReactNode }>;
+}
+
+export interface CodexOrnamentsConfig {
+  CornerFiligree?: ComponentType<{ className?: string }>;
+  SectionDivider?: ComponentType;
+}
+
+export interface GameConfig {
+  gameId: string;
+  allowMissingGameId?: boolean;
+  appTitle: string;
+  appSubtitle: string;
+  defaultEntryId: string;
+  storagePrefix: string;
+  dbName: string;
+  defaultDatasetTitle: string;
+  sampleDataset: TalesDataset;
+  themeMetaColors: {
+    parchment: string;
+    candlelight: string;
+  };
+  normalizeEntryId: (input: string) => string;
+  formatEntryLabel: (id: string) => string;
+  tokenizeRefs: (text: string) => TextSegment[];
+  autoJumpMode: AutoJumpMode;
+  autoJumpFixedLength?: number;
+  autoJumpSettingLabel?: string;
+  autoJumpSettingDescription?: string;
+  quickJumpIds: string[];
+  lookupPlaceholder: string;
+  pageLabelPrefix?: string;
+  bookmarkNotePlaceholder?: string;
+  sampleNotFoundHelp?: ReactNode;
+  extraHeaderTools?: ExtraHeaderTool[];
+  tableAssist?: TableAssistConfig;
+  ornaments?: CodexOrnamentsConfig;
+}

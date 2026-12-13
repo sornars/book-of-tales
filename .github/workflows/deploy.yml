@@ -1,22 +1,23 @@
-name: Deploy to GitHub Pages
+name: CI & Deploy to Cloudflare Pages
 
 on:
   push:
+    branches:
+      - master
+  pull_request:
     branches:
       - master
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  build:
+  check:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -31,30 +32,42 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Typecheck
+      - name: Typecheck workspaces
         run: npm run typecheck
 
       - name: Run unit tests
         run: npm test
 
-      - name: Build production PWA
+      - name: Build production PWAs
         run: npm run build
 
       - name: Verify copyrighted tales.json is excluded from dist
-        run: test ! -f dist/tales.json
+        run: |
+          test ! -f apps/futureking/dist/tales.json
+          test ! -f apps/futureking/dist/matrices.json
 
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+      - name: Upload Future King dist artifact
+        if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
         with:
+          name: futureking-dist
+          path: apps/futureking/dist
+          if-no-files-found: error
+
+  deploy-futureking:
+    needs: check
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Future King dist artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: futureking-dist
           path: dist
 
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Deploy Future King to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=futureking

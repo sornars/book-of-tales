@@ -8,7 +8,7 @@ import {
   ShieldAlert,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { evaluateDifficulty, type TableContext } from '../lib/formulaEval';
 import {
   extractRolledSkillChecks,
@@ -42,6 +42,7 @@ export function OutcomeAccordion({
   const [openIds, setOpenIds] = useState<Record<string, boolean>>({});
   const [activeCheck, setActiveCheck] = useState<SkillCheckPair | null>(null);
   const [resolution, setResolution] = useState<SkillCheckResolution | null>(null);
+  const itemRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const rolledChecks = useMemo(
     () => extractRolledSkillChecks(outcomes),
@@ -52,22 +53,33 @@ export function OutcomeAccordion({
     return null;
   }
 
+  const anyOpen = outcomes.some((o) => Boolean(openIds[o.id]));
   const allOpen = outcomes.every((o) => Boolean(openIds[o.id]));
 
-  const toggleOne = (id: string) => {
-    setOpenIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  const scrollOutcomeIntoView = (id: string) => {
+    window.requestAnimationFrame(() => {
+      itemRefs.current[id]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
   };
 
-  const toggleAll = () => {
-    if (allOpen) {
-      setOpenIds({});
-    } else {
-      const next: Record<string, boolean> = {};
-      for (const outcome of outcomes) {
-        next[outcome.id] = true;
-      }
-      setOpenIds(next);
+  const toggleOne = (id: string) => {
+    const willOpen = !openIds[id];
+    setOpenIds((prev) => ({ ...prev, [id]: willOpen }));
+    if (willOpen) {
+      scrollOutcomeIntoView(id);
     }
+  };
+
+  const hideAll = () => {
+    setOpenIds({});
+  };
+
+  const revealAll = () => {
+    const next: Record<string, boolean> = {};
+    for (const outcome of outcomes) {
+      next[outcome.id] = true;
+    }
+    setOpenIds(next);
   };
 
   return (
@@ -81,28 +93,21 @@ export function OutcomeAccordion({
             Outcomes (Spoiler Protected)
           </span>
         </div>
-        <button
-          type="button"
-          onClick={toggleAll}
-          className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors hover:opacity-90"
-          style={{
-            backgroundColor: 'var(--bg-elevated)',
-            borderColor: 'var(--border-subtle)',
-            color: 'var(--text-secondary)',
-          }}
-        >
-          {allOpen ? (
-            <>
-              <EyeOff className="h-3.5 w-3.5" />
-              <span>Hide All</span>
-            </>
-          ) : (
-            <>
-              <Eye className="h-3.5 w-3.5" />
-              <span>Reveal All</span>
-            </>
-          )}
-        </button>
+        {anyOpen && (
+          <button
+            type="button"
+            onClick={hideAll}
+            className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors hover:opacity-90"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <EyeOff className="h-3.5 w-3.5" />
+            <span>Hide All</span>
+          </button>
+        )}
       </div>
 
       {skillAssistEnabled && rolledChecks.length > 0 && (
@@ -185,6 +190,9 @@ export function OutcomeAccordion({
           return (
             <div
               key={outcome.id}
+              ref={(el) => {
+                itemRefs.current[outcome.id] = el;
+              }}
               className="overflow-hidden rounded-xl border transition-colors"
               style={{
                 backgroundColor: 'var(--bg-surface)',
@@ -303,6 +311,24 @@ export function OutcomeAccordion({
         })}
       </div>
 
+      {!allOpen && outcomes.length > 1 && (
+        <div className="flex justify-end pt-0.5">
+          <button
+            type="button"
+            onClick={revealAll}
+            className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition-opacity hover:opacity-90"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-muted)',
+            }}
+          >
+            <Eye className="h-3.5 w-3.5" />
+            <span>Reveal All Outcomes</span>
+          </button>
+        </div>
+      )}
+
       {skillAssistEnabled && (
         <SkillCheckModal
           pair={activeCheck}
@@ -311,6 +337,9 @@ export function OutcomeAccordion({
           onResolved={(res) => {
             setResolution(res);
             setOpenIds(res.matchedOutcomeId ? { [res.matchedOutcomeId]: true } : {});
+            if (res.matchedOutcomeId) {
+              scrollOutcomeIntoView(res.matchedOutcomeId);
+            }
           }}
           onClose={() => setActiveCheck(null)}
         />

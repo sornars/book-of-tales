@@ -1,5 +1,7 @@
 import { Dices, Minus, Plus, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useLocalStorage } from '../hooks/useLocalStorage';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 import { evaluateDifficulty, type TableContext } from '../lib/formulaEval';
 import {
   resolveSkillCheck,
@@ -27,28 +29,38 @@ export function SkillCheckModal({
   onResolved,
   onClose,
 }: SkillCheckModalProps) {
+  useModalBehavior(Boolean(pair), onClose);
+
+  const [savedRanks, setSavedRanks] = useLocalStorage<Record<string, number>>(
+    'fk-skill-ranks',
+    {},
+  );
   const [skillRank, setSkillRank] = useState(0);
+
+  const maxRank = pair?.isCompositeTotal ? 18 : 6;
+  const presets = pair?.isCompositeTotal ? [0, 2, 4, 6] : [0, 1, 2, 3];
 
   useEffect(() => {
     if (!pair) {
       setSkillRank(0);
       return;
     }
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [pair, onClose]);
+    const stored = Object.hasOwn(savedRanks, pair.skill) ? savedRanks[pair.skill] : 0;
+    const clamped =
+      typeof stored === 'number' && Number.isFinite(stored)
+        ? Math.min(maxRank, Math.max(0, Math.round(stored)))
+        : 0;
+    setSkillRank(clamped);
+  }, [pair, maxRank, savedRanks]);
 
   if (!pair) return null;
 
-  const maxRank = pair.isCompositeTotal ? 18 : 6;
-  const presets = pair.isCompositeTotal ? [0, 2, 4, 6] : [0, 1, 2, 3];
+  const updateRank = (nextRank: number) => {
+    const clamped = Math.min(maxRank, Math.max(0, nextRank));
+    setSkillRank(clamped);
+    setSavedRanks((prev) => ({ ...prev, [pair.skill]: clamped }));
+  };
+
   const diffEval = evaluateDifficulty(pair.difficulty, tableContext);
   const target = diffEval?.resolved ?? null;
 
@@ -68,7 +80,7 @@ export function SkillCheckModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm rounded-t-2xl border p-5 shadow-2xl sm:rounded-2xl"
+        className="max-h-[90dvh] w-full max-w-sm overflow-y-auto overscroll-contain rounded-t-2xl border p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl sm:pb-5"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-strong)',
@@ -201,7 +213,7 @@ export function SkillCheckModal({
                 type="button"
                 aria-label="Decrease skill rank"
                 disabled={skillRank <= 0}
-                onClick={() => setSkillRank((r) => Math.max(0, r - 1))}
+                onClick={() => updateRank(skillRank - 1)}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg border disabled:opacity-35"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
@@ -225,7 +237,7 @@ export function SkillCheckModal({
                 type="button"
                 aria-label="Increase skill rank"
                 disabled={skillRank >= maxRank}
-                onClick={() => setSkillRank((r) => Math.min(maxRank, r + 1))}
+                onClick={() => updateRank(skillRank + 1)}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg border disabled:opacity-35"
                 style={{
                   backgroundColor: 'var(--bg-elevated)',
@@ -243,7 +255,7 @@ export function SkillCheckModal({
               <button
                 key={p}
                 type="button"
-                onClick={() => setSkillRank(p)}
+                onClick={() => updateRank(p)}
                 className="rounded-md border px-2.5 py-1 text-xs font-semibold"
                 style={{
                   backgroundColor:

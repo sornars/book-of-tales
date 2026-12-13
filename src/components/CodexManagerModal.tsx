@@ -1,5 +1,6 @@
 import { CheckCircle2, Database, FileUp, ShieldCheck, Trash2, X } from 'lucide-react';
 import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 import {
   clearImportedCodex,
   MAX_CODEX_FILE_BYTES,
@@ -32,6 +33,8 @@ export function CodexManagerModal({
   onCleared,
   onClose,
 }: CodexManagerModalProps) {
+  useModalBehavior(open, onClose);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -108,7 +111,7 @@ export function CodexManagerModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-t-2xl border p-5 shadow-2xl sm:rounded-2xl"
+        className="max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-2xl border p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl sm:pb-5"
         style={{
           backgroundColor: 'var(--bg-surface)',
           borderColor: 'var(--border-strong)',

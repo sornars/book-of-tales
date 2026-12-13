@@ -24,7 +24,7 @@ export function LinkedText({ text, availableIds, onNavigate }: LinkedTextProps) 
                   ? `Jump to entry ${segment.id}`
                   : `Jump to entry ${segment.id} (not in current codex)`
               }
-              className="mx-0.5 inline-flex items-center rounded-md border px-1.5 py-0.5 font-sans text-[0.82em] font-semibold leading-none transition-opacity hover:opacity-85"
+              className="mx-0.5 inline-flex items-center rounded-md border px-2 py-1 font-sans text-[0.86em] font-semibold leading-snug transition-opacity hover:opacity-85"
               style={{
                 backgroundColor: isAvailable
                   ? 'var(--accent-gold-soft)'

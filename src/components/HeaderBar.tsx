@@ -1,44 +1,30 @@
-import { Bookmark, Database, Dices, History, Monitor, Moon, Sun, Type } from 'lucide-react';
+import { Bookmark, Database, History, Settings } from 'lucide-react';
 import type { CodexOrigin } from '../lib/talesLoader';
-import type { FontScale, ResolvedTheme, TalesDataset, ThemeMode } from '../types/tale';
+import type { TalesDataset } from '../types/tale';
 
 interface HeaderBarProps {
   dataset: TalesDataset;
   codexOrigin: CodexOrigin;
-  theme: ThemeMode;
-  resolvedTheme: ResolvedTheme;
-  onToggleTheme: () => void;
   skillAssistEnabled: boolean;
-  onToggleSkillAssist: () => void;
-  fontScale: FontScale;
-  onCycleFontScale: () => void;
+  wakeLockActive: boolean;
   bookmarkCount: number;
   historyCount: number;
   onOpenBookmarks: () => void;
   onOpenHistory: () => void;
+  onOpenSettings: () => void;
   onOpenCodexManager: () => void;
 }
-
-const FONT_LABELS: Record<FontScale, string> = {
-  sm: 'A-',
-  md: 'A',
-  lg: 'A+',
-};
 
 export function HeaderBar({
   dataset,
   codexOrigin,
-  theme,
-  resolvedTheme,
-  onToggleTheme,
   skillAssistEnabled,
-  onToggleSkillAssist,
-  fontScale,
-  onCycleFontScale,
+  wakeLockActive,
   bookmarkCount,
   historyCount,
   onOpenBookmarks,
   onOpenHistory,
+  onOpenSettings,
   onOpenCodexManager,
 }: HeaderBarProps) {
   const isFull = codexOrigin !== 'sample' || dataset.meta.source === 'extracted';
@@ -49,20 +35,11 @@ export function HeaderBar({
         ? `Local Codex · ${dataset.meta.entryCount}`
         : `Sample Codex · ${dataset.meta.entryCount}`;
 
-  const themeLabel =
-    theme === 'system'
-      ? `Theme: System (${resolvedTheme === 'candlelight' ? 'Dark' : 'Light'}) — click for Parchment`
-      : theme === 'parchment'
-        ? 'Theme: Parchment (Light) — click for Candlelight'
-        : 'Theme: Candlelight (Dark) — click for System';
-
-  const skillAssistLabel = skillAssistEnabled
-    ? 'Skill check & # calculator helpers: On (click to disable)'
-    : 'Skill check & # calculator helpers: Off (click to enable)';
+  const hasActiveHelper = skillAssistEnabled || wakeLockActive;
 
   return (
     <header
-      className="border-b px-3 py-2.5 sm:px-5"
+      className="border-b px-3 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] sm:px-5"
       style={{
         backgroundColor: 'var(--bg-surface)',
         borderColor: 'var(--border-subtle)',
@@ -97,66 +74,7 @@ export function HeaderBar({
           </p>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-          <button
-            type="button"
-            onClick={onCycleFontScale}
-            aria-label={`Change reading font size (current ${FONT_LABELS[fontScale]})`}
-            title={`Text size: ${FONT_LABELS[fontScale]}`}
-            className="inline-flex h-9 items-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition-colors hover:opacity-90"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--text-primary)',
-            }}
-          >
-            <Type className="h-3.5 w-3.5" />
-            <span>{FONT_LABELS[fontScale]}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={themeLabel}
-            title={themeLabel}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:opacity-90"
-            style={{
-              backgroundColor: 'var(--bg-elevated)',
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--text-primary)',
-            }}
-          >
-            {theme === 'system' ? (
-              <Monitor className="h-4 w-4" />
-            ) : theme === 'parchment' ? (
-              <Sun className="h-4 w-4" />
-            ) : (
-              <Moon className="h-4 w-4" />
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleSkillAssist}
-            aria-pressed={skillAssistEnabled}
-            aria-label={skillAssistLabel}
-            title={skillAssistLabel}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:opacity-90"
-            style={{
-              backgroundColor: skillAssistEnabled
-                ? 'var(--accent-gold-soft)'
-                : 'var(--bg-elevated)',
-              borderColor: skillAssistEnabled
-                ? 'var(--accent-gold)'
-                : 'var(--border-subtle)',
-              color: skillAssistEnabled
-                ? 'var(--accent-crimson)'
-                : 'var(--text-muted)',
-            }}
-          >
-            <Dices className="h-4 w-4" />
-          </button>
-
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={onOpenBookmarks}
@@ -204,6 +122,27 @@ export function HeaderBar({
                 {historyCount}
               </span>
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            aria-label="Open reader and table settings"
+            title="Settings"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors hover:opacity-90"
+            style={{
+              backgroundColor: hasActiveHelper
+                ? 'var(--accent-gold-soft)'
+                : 'var(--bg-elevated)',
+              borderColor: hasActiveHelper
+                ? 'var(--accent-gold)'
+                : 'var(--border-subtle)',
+              color: hasActiveHelper
+                ? 'var(--accent-crimson)'
+                : 'var(--text-primary)',
+            }}
+          >
+            <Settings className="h-4 w-4" />
           </button>
         </div>
       </div>

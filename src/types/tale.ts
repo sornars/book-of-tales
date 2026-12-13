@@ -41,3 +41,8 @@ export interface TalesDataset {
 export type ThemeMode = 'system' | 'parchment' | 'candlelight';
 export type ResolvedTheme = 'parchment' | 'candlelight';
 export type FontScale = 'sm' | 'md' | 'lg';
+
+export interface BookmarkItem {
+  id: string;
+  note?: string;
+}

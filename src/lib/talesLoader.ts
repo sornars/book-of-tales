@@ -137,6 +137,62 @@ export function searchTales(
   return [...exactMatches, ...prefixMatches, ...contentMatches].slice(0, limit);
 }
 
+/**
+ * Search strictly by entry ID (exact match first, then ID prefix matches)
+ * so numeric lookups never match unrelated prose references.
+ */
+export function searchEntriesById(
+  dataset: TalesDataset,
+  query: string,
+  limit = 8,
+): TaleEntry[] {
+  const normalized = normalizeEntryId(query);
+  if (!normalized) {
+    return [];
+  }
+
+  const lower = normalized.toLowerCase();
+  const exactMatches: TaleEntry[] = [];
+  const prefixMatches: TaleEntry[] = [];
+
+  for (const entry of Object.values(dataset.entries)) {
+    const entryIdLower = entry.id.toLowerCase();
+    if (entryIdLower === lower) {
+      exactMatches.push(entry);
+    } else if (entryIdLower.startsWith(lower)) {
+      prefixMatches.push(entry);
+    }
+  }
+
+  prefixMatches.sort((a, b) => a.id.localeCompare(b.id));
+  return [...exactMatches, ...prefixMatches].slice(0, limit);
+}
+
+/**
+ * Find the numerically closest valid entries when a numbered entry is missing.
+ */
+export function findNearestEntries(
+  dataset: TalesDataset,
+  targetId: string,
+  count = 3,
+): TaleEntry[] {
+  const cleaned = normalizeEntryId(targetId);
+  if (!/^\d+$/.test(cleaned)) {
+    return [];
+  }
+
+  const targetNum = Number(cleaned);
+  return Object.values(dataset.entries)
+    .filter((entry) => /^\d+$/.test(entry.id))
+    .sort((a, b) => {
+      const diffA = Math.abs(Number(a.id) - targetNum);
+      const diffB = Math.abs(Number(b.id) - targetNum);
+      if (diffA !== diffB) return diffA - diffB;
+      return a.id.localeCompare(b.id);
+    })
+    .slice(0, count);
+}
+
 export async function loadCodexWithOrigin(): Promise<LoadedCodex> {
   const imported = await loadImportedCodex();
   if (imported) {

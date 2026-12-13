@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SAMPLE_TALES } from '../data/sampleTales';
 import {
+  findNearestEntries,
   getTaleEntry,
   loadCodexWithOrigin,
   normalizeEntryId,
+  searchEntriesById,
   searchTales,
   tokenizeWithRefs,
 } from './talesLoader';
@@ -72,6 +74,29 @@ describe('searchTales', () => {
   it('finds entries by prose or skill keyword', () => {
     const results = searchTales(SAMPLE_TALES, 'willows');
     expect(results.some((e) => e.id === '1236')).toBe(true);
+  });
+});
+
+describe('searchEntriesById', () => {
+  it('matches only entry IDs and ignores prose cross-references', () => {
+    const results = searchEntriesById(SAMPLE_TALES, '1035');
+    expect(results.map((e) => e.id)).toEqual(['1035']);
+  });
+
+  it('returns sorted prefix matches for partial numeric input', () => {
+    const results = searchEntriesById(SAMPLE_TALES, '100');
+    expect(results.map((e) => e.id)).toEqual(['1000', '1001', '1003']);
+  });
+});
+
+describe('findNearestEntries', () => {
+  it('returns nearest numeric entries sorted by distance', () => {
+    const nearest = findNearestEntries(SAMPLE_TALES, '1002', 3);
+    expect(nearest.map((e) => e.id)).toEqual(['1001', '1003', '1000']);
+  });
+
+  it('returns empty array for non-numeric targets', () => {
+    expect(findNearestEntries(SAMPLE_TALES, 'epilogue', 3)).toEqual([]);
   });
 });
 

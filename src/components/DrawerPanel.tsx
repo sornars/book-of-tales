@@ -1,13 +1,16 @@
-import { Trash2, X } from 'lucide-react';
+import { Check, Pencil, Trash2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useModalBehavior } from '../hooks/useModalBehavior';
 import { getTaleEntry } from '../lib/talesLoader';
-import type { TalesDataset } from '../types/tale';
+import type { BookmarkItem, TalesDataset } from '../types/tale';
 
 interface DrawerPanelProps {
   mode: 'bookmarks' | 'history' | null;
-  items: string[];
+  items: BookmarkItem[];
   dataset: TalesDataset;
   activeId: string;
   onSelect: (id: string) => void;
+  onUpdateNote?: (id: string, note: string) => void;
   onRemoveItem?: (id: string) => void;
   onClearAll?: () => void;
   onClose: () => void;
@@ -19,13 +22,57 @@ export function DrawerPanel({
   dataset,
   activeId,
   onSelect,
+  onUpdateNote,
   onRemoveItem,
   onClearAll,
   onClose,
 }: DrawerPanelProps) {
+  useModalBehavior(Boolean(mode), onClose);
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftNote, setDraftNote] = useState('');
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  useEffect(() => {
+    setEditingId(null);
+    setDraftNote('');
+    setConfirmClear(false);
+  }, [mode]);
+
+  useEffect(() => {
+    if (!confirmClear) return;
+    const timer = window.setTimeout(() => setConfirmClear(false), 4000);
+    return () => window.clearTimeout(timer);
+  }, [confirmClear]);
+
   if (!mode) return null;
 
   const title = mode === 'bookmarks' ? 'Bookmarks' : 'Reading History';
+
+  const startEdit = (item: BookmarkItem) => {
+    setEditingId(item.id);
+    setDraftNote(item.note ?? '');
+  };
+
+  const commitEdit = (id: string) => {
+    onUpdateNote?.(id, draftNote);
+    setEditingId(null);
+    setDraftNote('');
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setDraftNote('');
+  };
+
+  const handleClearClick = () => {
+    if (!confirmClear) {
+      setConfirmClear(true);
+      return;
+    }
+    setConfirmClear(false);
+    onClearAll?.();
+  };
 
   return (
     <div
@@ -44,7 +91,7 @@ export function DrawerPanel({
         onClick={(e) => e.stopPropagation()}
       >
         <div
-          className="flex items-center justify-between border-b px-4 py-3.5"
+          className="flex items-center justify-between border-b px-4 pb-3.5 pt-[max(0.875rem,env(safe-area-inset-top))]"
           style={{ borderColor: 'var(--border-subtle)' }}
         >
           <h2
@@ -57,15 +104,16 @@ export function DrawerPanel({
             {items.length > 0 && onClearAll && (
               <button
                 type="button"
-                onClick={onClearAll}
-                className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium"
+                onClick={handleClearClick}
+                className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors"
                 style={{
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--text-secondary)',
+                  backgroundColor: confirmClear ? 'var(--accent-crimson)' : 'transparent',
+                  borderColor: confirmClear ? 'var(--accent-crimson)' : 'var(--border-subtle)',
+                  color: confirmClear ? '#ffffff' : 'var(--text-secondary)',
                 }}
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                <span>Clear</span>
+                <span>{confirmClear ? 'Confirm Clear?' : 'Clear'}</span>
               </button>
             )}
             <button
@@ -83,7 +131,7 @@ export function DrawerPanel({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-3">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {items.length === 0 ? (
             <p className="px-2 py-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
               {mode === 'bookmarks'
@@ -92,13 +140,14 @@ export function DrawerPanel({
             </p>
           ) : (
             <ul className="space-y-1.5">
-              {items.map((id, index) => {
-                const entry = getTaleEntry(dataset, id);
-                const isCurrent = id === activeId;
+              {items.map((item, index) => {
+                const entry = getTaleEntry(dataset, item.id);
+                const isCurrent = item.id === activeId;
+                const isEditing = mode === 'bookmarks' && editingId === item.id;
                 return (
                   <li
-                    key={`${id}-${index}`}
-                    className="flex items-center justify-between gap-2 rounded-xl border p-2.5"
+                    key={`${item.id}-${index}`}
+                    className="rounded-xl border p-2.5"
                     style={{
                       backgroundColor: isCurrent
                         ? 'var(--accent-gold-soft)'
@@ -108,59 +157,125 @@ export function DrawerPanel({
                         : 'var(--border-subtle)',
                     }}
                   >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onSelect(id);
-                        onClose();
-                      }}
-                      className="min-w-0 flex-1 text-left"
-                    >
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="font-display text-sm font-bold"
-                          style={{ color: 'var(--accent-crimson)' }}
-                        >
-                          {id === 'epilogue' ? 'Epilogue' : `#${id}`}
-                        </span>
-                        {entry && (
-                          <span
-                            className="text-xs"
-                            style={{ color: 'var(--text-muted)' }}
-                          >
-                            p. {entry.page}
-                          </span>
-                        )}
-                      </div>
-                      {entry?.title && (
-                        <p
-                          className="truncate text-xs"
-                          style={{ color: 'var(--text-secondary)' }}
-                        >
-                          {entry.title}
-                        </p>
-                      )}
-                    </button>
-
-                    {onRemoveItem && (
+                    <div className="flex items-center justify-between gap-2">
                       <button
                         type="button"
-                        onClick={() => onRemoveItem(id)}
-                        aria-label={
-                          mode === 'bookmarks'
-                            ? `Remove bookmark ${id}`
-                            : `Remove ${id} from history`
-                        }
-                        title={
-                          mode === 'bookmarks'
-                            ? `Remove bookmark ${id}`
-                            : `Remove ${id} from history`
-                        }
-                        className="rounded-lg p-1.5 transition-opacity hover:opacity-80"
-                        style={{ color: 'var(--text-muted)' }}
+                        onClick={() => {
+                          onSelect(item.id);
+                          onClose();
+                        }}
+                        className="min-w-0 flex-1 text-left"
                       >
-                        <X className="h-4 w-4" />
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="font-display text-sm font-bold"
+                            style={{ color: 'var(--accent-crimson)' }}
+                          >
+                            {item.id === 'epilogue' ? 'Epilogue' : `#${item.id}`}
+                          </span>
+                          {entry && (
+                            <span
+                              className="text-xs"
+                              style={{ color: 'var(--text-muted)' }}
+                            >
+                              p. {entry.page}
+                            </span>
+                          )}
+                        </div>
+                        {entry?.title && (
+                          <p
+                            className="truncate text-xs"
+                            style={{ color: 'var(--text-secondary)' }}
+                          >
+                            {entry.title}
+                          </p>
+                        )}
+                        {mode === 'bookmarks' && item.note && !isEditing && (
+                          <p
+                            className="mt-0.5 truncate text-xs font-medium"
+                            style={{ color: 'var(--accent-crimson)' }}
+                          >
+                            {item.note}
+                          </p>
+                        )}
                       </button>
+
+                      <div className="flex shrink-0 items-center gap-1">
+                        {mode === 'bookmarks' && onUpdateNote && (
+                          <button
+                            type="button"
+                            onClick={() => (isEditing ? cancelEdit() : startEdit(item))}
+                            aria-label={`Edit note for bookmark ${item.id}`}
+                            title={item.note ? 'Edit quest note' : 'Add quest note'}
+                            className="rounded-lg p-1.5 transition-opacity hover:opacity-80"
+                            style={{
+                              color: item.note
+                                ? 'var(--accent-crimson)'
+                                : 'var(--text-muted)',
+                            }}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                        {onRemoveItem && (
+                          <button
+                            type="button"
+                            onClick={() => onRemoveItem(item.id)}
+                            aria-label={
+                              mode === 'bookmarks'
+                                ? `Remove bookmark ${item.id}`
+                                : `Remove ${item.id} from history`
+                            }
+                            title={
+                              mode === 'bookmarks'
+                                ? `Remove bookmark ${item.id}`
+                                : `Remove ${item.id} from history`
+                            }
+                            className="rounded-lg p-1.5 transition-opacity hover:opacity-80"
+                            style={{ color: 'var(--text-muted)' }}
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {isEditing && (
+                      <div className="mt-2 flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={draftNote}
+                          onChange={(e) => setDraftNote(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              commitEdit(item.id);
+                            } else if (e.key === 'Escape') {
+                              e.nativeEvent.stopPropagation();
+                              cancelEdit();
+                            }
+                          }}
+                          maxLength={60}
+                          autoFocus
+                          placeholder="Quest or knight note..."
+                          aria-label={`Bookmark note for ${item.id}`}
+                          className="h-9 min-w-0 flex-1 rounded-lg border px-2.5 text-base outline-none sm:text-sm"
+                          style={{
+                            backgroundColor: 'var(--bg-surface)',
+                            borderColor: 'var(--accent-gold)',
+                            color: 'var(--text-primary)',
+                          }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => commitEdit(item.id)}
+                          aria-label="Save note"
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white"
+                          style={{ backgroundColor: 'var(--accent-crimson)' }}
+                        >
+                          <Check className="h-4 w-4" />
+                        </button>
+                      </div>
                     )}
                   </li>
                 );

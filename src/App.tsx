@@ -1,13 +1,22 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CodexManagerModal } from './components/CodexManagerModal';
 import { DrawerPanel } from './components/DrawerPanel';
 import { HeaderBar } from './components/HeaderBar';
 import { LookupBar } from './components/LookupBar';
+import { SettingsModal } from './components/SettingsModal';
 import { TableContextBar } from './components/TableContextBar';
 import { TaleView } from './components/TaleView';
 import { SAMPLE_TALES } from './data/sampleTales';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { useResolvedTheme } from './hooks/useResolvedTheme';
+import { useWakeLock } from './hooks/useWakeLock';
+import {
+  hasBookmark,
+  normalizeBookmarks,
+  removeBookmarkItem,
+  toggleBookmarkItem,
+  updateBookmarkNote,
+} from './lib/bookmarks';
 import type { TableContext } from './lib/formulaEval';
 import {
   getTaleEntry,
@@ -15,8 +24,8 @@ import {
   normalizeEntryId,
   type CodexOrigin,
 } from './lib/talesLoader';
-import { nextThemeMode, normalizeThemeMode } from './lib/theme';
-import type { FontScale, TalesDataset, ThemeMode } from './types/tale';
+import { normalizeThemeMode } from './lib/theme';
+import type { BookmarkItem, FontScale, TalesDataset, ThemeMode } from './types/tale';
 
 function getInitialEntryId(): string {
   const hash = normalizeEntryId(window.location.hash);
@@ -29,30 +38,71 @@ export function App() {
   const [rawTheme, setTheme] = useLocalStorage<ThemeMode>('fk-theme', 'system');
   const theme = normalizeThemeMode(rawTheme);
   const resolvedTheme = useResolvedTheme(theme);
+
+  const [fontScale, setFontScale] = useLocalStorage<FontScale>('fk-font-scale', 'md');
   const [skillAssistEnabled, setSkillAssistEnabled] = useLocalStorage<boolean>(
     'fk-skill-assist',
     false,
   );
-  const [fontScale, setFontScale] = useLocalStorage<FontScale>('fk-font-scale', 'md');
-  const [bookmarks, setBookmarks] = useLocalStorage<string[]>('fk-bookmarks', []);
+  const [autoJumpOnExactMatch, setAutoJumpOnExactMatch] = useLocalStorage<boolean>(
+    'fk-lookup-autojump',
+    true,
+  );
+  const [wakeLockEnabled, setWakeLockEnabled] = useLocalStorage<boolean>(
+    'fk-wake-lock',
+    false,
+  );
+  const { supported: wakeLockSupported, active: wakeLockActive } =
+    useWakeLock(wakeLockEnabled);
+
+  const [rawBookmarks, setBookmarks] = useLocalStorage<BookmarkItem[]>(
+    'fk-bookmarks',
+    [],
+  );
+  const bookmarks = useMemo(() => normalizeBookmarks(rawBookmarks), [rawBookmarks]);
+
+  const initialIdRef = useRef<string>(getInitialEntryId());
   const [historyTrail, setHistoryTrail] = useLocalStorage<string[]>('fk-history', [
-    getInitialEntryId(),
+    initialIdRef.current,
   ]);
   const [tableContext, setTableContext] = useLocalStorage<TableContext>(
     'fk-table-context',
     { locationNumber: null, currentAge: null },
   );
 
-  const [navStack, setNavStack] = useState<string[]>(() => [getInitialEntryId()]);
+  const [navStack, setNavStack] = useState<string[]>(() => [initialIdRef.current]);
   const [navIndex, setNavIndex] = useState<number>(0);
+  const navStackRef = useRef(navStack);
+  const navIndexRef = useRef(navIndex);
+  navStackRef.current = navStack;
+  navIndexRef.current = navIndex;
+
   const [drawerMode, setDrawerMode] = useState<'bookmarks' | 'history' | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [codexModalOpen, setCodexModalOpen] = useState(false);
 
   const activeId = navStack[navIndex] ?? '1000';
+  const previousId = navIndex > 0 ? navStack[navIndex - 1] ?? null : null;
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', resolvedTheme);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute(
+        'content',
+        resolvedTheme === 'candlelight' ? '#1e1916' : '#fbf7ed',
+      );
+    }
   }, [resolvedTheme]);
+
+  useEffect(() => {
+    const id = initialIdRef.current;
+    window.history.replaceState(
+      { navIndex: 0, entryId: id },
+      '',
+      `#${encodeURIComponent(id)}`,
+    );
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -68,29 +118,58 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const targetHash = `#${encodeURIComponent(activeId)}`;
-    if (window.location.hash !== targetHash) {
-      window.history.replaceState(null, '', targetHash);
-    }
-  }, [activeId]);
+    const onPopState = (event: PopStateEvent) => {
+      const state = event.state as { navIndex?: unknown; entryId?: unknown } | null;
+      const currentStack = navStackRef.current;
 
-  useEffect(() => {
-    const onHashChange = () => {
+      if (
+        state &&
+        typeof state.navIndex === 'number' &&
+        Number.isInteger(state.navIndex) &&
+        state.navIndex >= 0 &&
+        state.navIndex < currentStack.length
+      ) {
+        const expectedId = currentStack[state.navIndex];
+        if (!state.entryId || state.entryId === expectedId) {
+          navIndexRef.current = state.navIndex;
+          setNavIndex(state.navIndex);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
+      }
+
       const nextId = normalizeEntryId(window.location.hash) || '1000';
-      setNavStack((prev) => {
-        if (prev[navIndex] === nextId) return prev;
-        const sliced = prev.slice(0, navIndex + 1);
-        return [...sliced, nextId];
-      });
-      setNavIndex((prev) => prev + 1);
+      const nextStack = [...currentStack.slice(0, navIndexRef.current + 1), nextId];
+      const nextIdx = nextStack.length - 1;
+      navStackRef.current = nextStack;
+      navIndexRef.current = nextIdx;
+      setNavStack(nextStack);
+      setNavIndex(nextIdx);
+      window.history.replaceState(
+        { navIndex: nextIdx, entryId: nextId },
+        '',
+        `#${encodeURIComponent(nextId)}`,
+      );
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, [navIndex]);
+
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   const availableIds = useMemo(
     () => new Set(Object.keys(dataset.entries)),
     [dataset],
+  );
+
+  const recentIds = useMemo(
+    () => historyTrail.filter((id) => id !== activeId).slice(0, 3),
+    [historyTrail, activeId],
+  );
+
+  const historyDrawerItems = useMemo(
+    () => historyTrail.map((id) => ({ id })),
+    [historyTrail],
   );
 
   const navigateTo = useCallback(
@@ -98,9 +177,22 @@ export function App() {
       const nextId = normalizeEntryId(rawId);
       if (!nextId) return;
 
-      if (nextId !== activeId) {
-        setNavStack((prev) => [...prev.slice(0, navIndex + 1), nextId]);
-        setNavIndex((prev) => prev + 1);
+      const currentStack = navStackRef.current;
+      const currentIndex = navIndexRef.current;
+      const currentId = currentStack[currentIndex] ?? '1000';
+
+      if (nextId !== currentId) {
+        const nextStack = [...currentStack.slice(0, currentIndex + 1), nextId];
+        const nextIdx = currentIndex + 1;
+        navStackRef.current = nextStack;
+        navIndexRef.current = nextIdx;
+        setNavStack(nextStack);
+        setNavIndex(nextIdx);
+        window.history.pushState(
+          { navIndex: nextIdx, entryId: nextId },
+          '',
+          `#${encodeURIComponent(nextId)}`,
+        );
       }
 
       setHistoryTrail((prev) => {
@@ -110,46 +202,35 @@ export function App() {
 
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [activeId, navIndex, setHistoryTrail],
+    [setHistoryTrail],
   );
 
   const goBack = useCallback(() => {
-    if (navIndex > 0) {
-      setNavIndex((prev) => prev - 1);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (navIndexRef.current > 0) {
+      window.history.back();
     }
-  }, [navIndex]);
+  }, []);
 
   const goForward = useCallback(() => {
-    if (navIndex < navStack.length - 1) {
-      setNavIndex((prev) => prev + 1);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (navIndexRef.current < navStackRef.current.length - 1) {
+      window.history.forward();
     }
-  }, [navIndex, navStack.length]);
-
-  const toggleTheme = useCallback(() => {
-    setTheme((prev) => nextThemeMode(normalizeThemeMode(prev)));
-  }, [setTheme]);
-
-  const toggleSkillAssist = useCallback(() => {
-    setSkillAssistEnabled((prev) => !prev);
-  }, [setSkillAssistEnabled]);
-
-  const cycleFontScale = useCallback(() => {
-    setFontScale((prev) => (prev === 'sm' ? 'md' : prev === 'md' ? 'lg' : 'sm'));
-  }, [setFontScale]);
+  }, []);
 
   const toggleBookmark = useCallback(() => {
-    setBookmarks((prev) =>
-      prev.includes(activeId)
-        ? prev.filter((id) => id !== activeId)
-        : [activeId, ...prev],
-    );
+    setBookmarks((prev) => toggleBookmarkItem(normalizeBookmarks(prev), activeId));
   }, [activeId, setBookmarks]);
+
+  const handleUpdateBookmarkNote = useCallback(
+    (id: string, note: string) => {
+      setBookmarks((prev) => updateBookmarkNote(normalizeBookmarks(prev), id, note));
+    },
+    [setBookmarks],
+  );
 
   const removeBookmark = useCallback(
     (id: string) => {
-      setBookmarks((prev) => prev.filter((item) => item !== id));
+      setBookmarks((prev) => removeBookmarkItem(normalizeBookmarks(prev), id));
     },
     [setBookmarks],
   );
@@ -176,21 +257,17 @@ export function App() {
   const activeEntry = getTaleEntry(dataset, activeId);
 
   return (
-    <div className="min-h-dvh pb-14">
+    <div className="min-h-dvh pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
       <HeaderBar
         dataset={dataset}
         codexOrigin={codexOrigin}
-        theme={theme}
-        resolvedTheme={resolvedTheme}
-        onToggleTheme={toggleTheme}
         skillAssistEnabled={skillAssistEnabled}
-        onToggleSkillAssist={toggleSkillAssist}
-        fontScale={fontScale}
-        onCycleFontScale={cycleFontScale}
+        wakeLockActive={wakeLockActive}
         bookmarkCount={bookmarks.length}
         historyCount={historyTrail.length}
         onOpenBookmarks={() => setDrawerMode('bookmarks')}
         onOpenHistory={() => setDrawerMode('history')}
+        onOpenSettings={() => setSettingsOpen(true)}
         onOpenCodexManager={() => setCodexModalOpen(true)}
       />
 
@@ -199,6 +276,9 @@ export function App() {
         activeId={activeId}
         canGoBack={navIndex > 0}
         canGoForward={navIndex < navStack.length - 1}
+        previousId={previousId}
+        autoJumpOnExactMatch={autoJumpOnExactMatch}
+        recentIds={recentIds}
         onBack={goBack}
         onForward={goForward}
         onNavigate={navigateTo}
@@ -218,14 +298,36 @@ export function App() {
           onUpdateTableContext={setTableContext}
           availableIds={availableIds}
           fontScale={fontScale}
-          isBookmarked={bookmarks.includes(activeId)}
+          isBookmarked={hasBookmark(bookmarks, activeId)}
           canGoBack={navIndex > 0}
+          previousId={previousId}
           onToggleBookmark={toggleBookmark}
           onNavigate={navigateTo}
           onBack={goBack}
           onOpenCodexManager={() => setCodexModalOpen(true)}
         />
       </main>
+
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        theme={theme}
+        resolvedTheme={resolvedTheme}
+        onSelectTheme={setTheme}
+        fontScale={fontScale}
+        onSelectFontScale={setFontScale}
+        autoJumpEnabled={autoJumpOnExactMatch}
+        onToggleAutoJump={() => setAutoJumpOnExactMatch((prev) => !prev)}
+        skillAssistEnabled={skillAssistEnabled}
+        onToggleSkillAssist={() => setSkillAssistEnabled((prev) => !prev)}
+        wakeLockEnabled={wakeLockEnabled}
+        wakeLockSupported={wakeLockSupported}
+        wakeLockActive={wakeLockActive}
+        onToggleWakeLock={() => setWakeLockEnabled((prev) => !prev)}
+        dataset={dataset}
+        codexOrigin={codexOrigin}
+        onOpenCodexManager={() => setCodexModalOpen(true)}
+      />
 
       <CodexManagerModal
         open={codexModalOpen}
@@ -238,10 +340,13 @@ export function App() {
 
       <DrawerPanel
         mode={drawerMode}
-        items={drawerMode === 'bookmarks' ? bookmarks : historyTrail}
+        items={drawerMode === 'bookmarks' ? bookmarks : historyDrawerItems}
         dataset={dataset}
         activeId={activeId}
         onSelect={navigateTo}
+        onUpdateNote={
+          drawerMode === 'bookmarks' ? handleUpdateBookmarkNote : undefined
+        }
         onRemoveItem={
           drawerMode === 'bookmarks'
             ? removeBookmark

@@ -1,5 +1,6 @@
 import { AlertTriangle, ArrowLeft, ChevronRight, FileUp, Sparkles } from 'lucide-react';
 import type { TableContext } from '../lib/formulaEval';
+import { findNearestEntries } from '../lib/talesLoader';
 import type { FontScale, TaleEntry, TalesDataset } from '../types/tale';
 import { LinkedText } from './LinkedText';
 import { OutcomeAccordion } from './OutcomeAccordion';
@@ -17,6 +18,7 @@ interface TaleViewProps {
   fontScale: FontScale;
   isBookmarked: boolean;
   canGoBack: boolean;
+  previousId?: string | null;
   onToggleBookmark: () => void;
   onNavigate: (id: string) => void;
   onBack: () => void;
@@ -40,6 +42,7 @@ export function TaleView({
   fontScale,
   isBookmarked,
   canGoBack,
+  previousId = null,
   onToggleBookmark,
   onNavigate,
   onBack,
@@ -48,6 +51,7 @@ export function TaleView({
   const proseSizeClass = PROSE_SCALE_CLASSES[fontScale];
 
   if (!entry) {
+    const nearest = findNearestEntries(dataset, requestedId, 4);
     return (
       <div
         className="rounded-2xl border p-6 text-center"
@@ -68,18 +72,45 @@ export function TaleView({
             <>
               This codex is currently running with the built-in <strong>Sample Codex</strong>{' '}
               (entries <code>1000</code>, <code>1001</code>, <code>1003</code>,{' '}
-              <code>1035</code>, <code>1236</code>, and <code>epilogue</code>). Run the local
-              OCR pipeline in <code>pipeline/</code> to generate <code>public/tales.json</code>{' '}
-              for all entries from your scanned Book of Tales.
+              <code>1035</code>, <code>1236</code>, and <code>epilogue</code>). Import your{' '}
+              <code>tales.json</code> in Settings to unlock the full Book of Tales.
             </>
           ) : (
             <>
-              No entry matching <code>{requestedId}</code> was found in the loaded{' '}
-              <code>public/tales.json</code> dataset. Check <code>data/parse_report.json</code>{' '}
-              for OCR or parsing gaps.
+              No entry matching{' '}
+              <code>{requestedId === 'epilogue' ? 'Epilogue' : `#${requestedId}`}</code> was
+              found in the loaded Book of Tales. Double-check the number on your card or map.
             </>
           )}
         </p>
+
+        {nearest.length > 0 && (
+          <div className="mt-4">
+            <p
+              className="text-xs font-semibold uppercase tracking-wider"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              Nearest Entries
+            </p>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+              {nearest.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onNavigate(item.id)}
+                  className="rounded-lg border px-3 py-1.5 text-xs font-bold transition-opacity hover:opacity-85"
+                  style={{
+                    backgroundColor: 'var(--bg-elevated)',
+                    borderColor: 'var(--accent-gold)',
+                    color: 'var(--accent-crimson)',
+                  }}
+                >
+                  #{item.id}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
           {canGoBack && (
@@ -127,6 +158,26 @@ export function TaleView({
 
   return (
     <article className="space-y-5">
+      {canGoBack && previousId && (
+        <div className="-mb-2">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition-opacity hover:opacity-85"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <ArrowLeft className="h-3.5 w-3.5" style={{ color: 'var(--accent-crimson)' }} />
+            <span>
+              Back to {previousId === 'epilogue' ? 'Epilogue' : `#${previousId}`}
+            </span>
+          </button>
+        </div>
+      )}
+
       <TaleBanner
         entry={entry}
         isBookmarked={isBookmarked}
@@ -235,7 +286,9 @@ export function TaleView({
                       border: targetAvailable ? 'none' : '1px solid var(--border-subtle)',
                     }}
                   >
-                    <span>{choice.targetId}</span>
+                    <span>
+                      {choice.targetId === 'epilogue' ? 'Epilogue' : `#${choice.targetId}`}
+                    </span>
                     <ChevronRight className="h-3.5 w-3.5" />
                   </span>
                 </button>

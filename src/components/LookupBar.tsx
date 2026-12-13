@@ -1,7 +1,20 @@
 import { ArrowLeft, ArrowRight, Hash, Search, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent,
+  type FormEvent,
+} from 'react';
 import { flushSync } from 'react-dom';
-import { getTaleEntry, normalizeEntryId, searchTales } from '../lib/talesLoader';
+import {
+  findNearestEntries,
+  getTaleEntry,
+  normalizeEntryId,
+  searchEntriesById,
+  searchTales,
+} from '../lib/talesLoader';
 import type { TalesDataset } from '../types/tale';
 
 interface LookupBarProps {
@@ -9,9 +22,16 @@ interface LookupBarProps {
   activeId: string;
   canGoBack: boolean;
   canGoForward: boolean;
+  previousId?: string | null;
+  autoJumpOnExactMatch: boolean;
+  recentIds: string[];
   onBack: () => void;
   onForward: () => void;
   onNavigate: (id: string) => void;
+}
+
+function formatEntryChipLabel(id: string): string {
+  return id === 'epilogue' ? 'Epilogue' : `#${id}`;
 }
 
 export function LookupBar({
@@ -19,6 +39,9 @@ export function LookupBar({
   activeId,
   canGoBack,
   canGoForward,
+  previousId = null,
+  autoJumpOnExactMatch,
+  recentIds,
   onBack,
   onForward,
   onNavigate,
@@ -27,7 +50,11 @@ export function LookupBar({
   const [focused, setFocused] = useState(false);
   const [searchMode, setSearchMode] = useState<'numeric' | 'text'>('numeric');
   const inputRef = useRef<HTMLInputElement>(null);
+  const containerRef = useRef<HTMLFormElement>(null);
+  const pointerDownInsideRef = useRef(false);
   const blurTimeoutRef = useRef<number | null>(null);
+
+  const isNumeric = searchMode === 'numeric';
 
   useEffect(() => {
     return () => {
@@ -37,12 +64,33 @@ export function LookupBar({
     };
   }, []);
 
+  useEffect(() => {
+    if (!focused) return;
+    const onDocumentPointerDown = (event: PointerEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setFocused(false);
+      }
+    };
+    document.addEventListener('pointerdown', onDocumentPointerDown);
+    return () => document.removeEventListener('pointerdown', onDocumentPointerDown);
+  }, [focused]);
+
   const suggestions = useMemo(() => {
     if (!query.trim()) return [];
-    return searchTales(dataset, query, 8);
-  }, [dataset, query]);
+    return isNumeric
+      ? searchEntriesById(dataset, query, 8)
+      : searchTales(dataset, query, 8);
+  }, [dataset, isNumeric, query]);
+
+  const nearestMatches = useMemo(() => {
+    if (!isNumeric || query.length !== 4 || getTaleEntry(dataset, query)) {
+      return [];
+    }
+    return findNearestEntries(dataset, query, 3);
+  }, [dataset, isNumeric, query]);
 
   const finishNavigation = (id: string) => {
+    pointerDownInsideRef.current = false;
     onNavigate(id);
     setQuery('');
     setFocused(false);
@@ -59,16 +107,12 @@ export function LookupBar({
       return;
     }
 
-    if (suggestions.length > 0 && !/^\d{3,4}$/.test(trimmed)) {
+    if (!isNumeric && suggestions.length > 0) {
       finishNavigation(suggestions[0].id);
       return;
     }
 
     finishNavigation(trimmed);
-  };
-
-  const quickJump = (id: string) => {
-    finishNavigation(id);
   };
 
   const handleFocus = () => {
@@ -79,11 +123,32 @@ export function LookupBar({
     setFocused(true);
   };
 
-  const handleBlur = () => {
+  const handleBlur = (e: FocusEvent<HTMLInputElement>) => {
+    const nextTarget = e.relatedTarget as Node | null;
+    if (nextTarget && containerRef.current?.contains(nextTarget)) {
+      return;
+    }
     blurTimeoutRef.current = window.setTimeout(() => {
-      setFocused(false);
+      if (!pointerDownInsideRef.current) {
+        setFocused(false);
+      }
+      pointerDownInsideRef.current = false;
       blurTimeoutRef.current = null;
-    }, 150);
+    }, 180);
+  };
+
+  const handleQueryChange = (rawValue: string) => {
+    const nextValue = isNumeric ? rawValue.replace(/\D/g, '') : rawValue;
+    setQuery(nextValue);
+
+    if (
+      isNumeric &&
+      autoJumpOnExactMatch &&
+      nextValue.length === 4 &&
+      getTaleEntry(dataset, nextValue)
+    ) {
+      finishNavigation(nextValue);
+    }
   };
 
   const toggleSearchMode = () => {
@@ -97,7 +162,14 @@ export function LookupBar({
     inputRef.current?.focus();
   };
 
-  const isNumeric = searchMode === 'numeric';
+  const backLabel =
+    canGoBack && previousId ? `Go back to ${formatEntryChipLabel(previousId)}` : 'Go back';
+
+  const hasExactNumericMatch = isNumeric && Boolean(getTaleEntry(dataset, query));
+  const showEmptyQuickPanel = focused && !query.trim();
+  const showSuggestions = focused && query.trim().length > 0 && suggestions.length > 0;
+  const showNotFoundInline =
+    focused && isNumeric && query.length === 4 && suggestions.length === 0;
 
   return (
     <div
@@ -114,8 +186,8 @@ export function LookupBar({
               type="button"
               onClick={onBack}
               disabled={!canGoBack}
-              aria-label="Go back"
-              title="Back"
+              aria-label={backLabel}
+              title={backLabel}
               className="inline-flex h-10 w-10 items-center justify-center rounded-xl border transition-opacity disabled:opacity-35"
               style={{
                 backgroundColor: 'var(--bg-surface)',
@@ -142,7 +214,12 @@ export function LookupBar({
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} noValidate className="relative flex-1">
+          <form
+            ref={containerRef}
+            onSubmit={handleSubmit}
+            noValidate
+            className="relative flex-1"
+          >
             {isNumeric ? (
               <Hash
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2"
@@ -165,9 +242,7 @@ export function LookupBar({
               autoCorrect={isNumeric ? 'off' : undefined}
               spellCheck={isNumeric ? false : undefined}
               value={query}
-              onChange={(e) =>
-                setQuery(isNumeric ? e.target.value.replace(/\D/g, '') : e.target.value)
-              }
+              onChange={(e) => handleQueryChange(e.target.value)}
               onFocus={handleFocus}
               onBlur={handleBlur}
               placeholder={isNumeric ? 'Entry # (1035)' : 'Search text...'}
@@ -184,7 +259,10 @@ export function LookupBar({
             {query && (
               <button
                 type="button"
-                onClick={() => setQuery('')}
+                onClick={() => {
+                  setQuery('');
+                  inputRef.current?.focus();
+                }}
                 aria-label="Clear search"
                 className="absolute right-14 top-1/2 -translate-y-1/2 rounded-md p-1"
                 style={{ color: 'var(--text-muted)' }}
@@ -200,57 +278,164 @@ export function LookupBar({
               Go
             </button>
 
-            {focused && suggestions.length > 0 && (
-              <ul
-                role="listbox"
-                className="absolute left-0 right-0 top-11 z-40 max-h-72 overflow-y-auto rounded-xl border p-1.5 shadow-lg"
+            {(showEmptyQuickPanel || showSuggestions || showNotFoundInline) && (
+              <div
+                onPointerDown={() => {
+                  pointerDownInsideRef.current = true;
+                }}
+                className="absolute left-0 right-0 top-11 z-40 max-h-72 overflow-y-auto overscroll-contain rounded-xl border p-2 shadow-lg"
                 style={{
                   backgroundColor: 'var(--bg-surface)',
                   borderColor: 'var(--border-strong)',
                 }}
               >
-                {suggestions.map((entry) => (
-                  <li key={entry.id}>
-                    <button
-                      type="button"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        quickJump(entry.id);
-                      }}
-                      className="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:opacity-90"
-                      style={{
-                        backgroundColor:
-                          entry.id === activeId
-                            ? 'var(--accent-gold-soft)'
-                            : 'transparent',
-                      }}
-                    >
-                      <div className="min-w-0">
-                        <span
-                          className="font-display font-bold"
-                          style={{ color: 'var(--accent-crimson)' }}
+                {showEmptyQuickPanel && (
+                  <div className="space-y-2.5 p-1">
+                    {recentIds.length > 0 && (
+                      <div>
+                        <p
+                          className="mb-1.5 text-[11px] font-bold uppercase tracking-wider"
+                          style={{ color: 'var(--text-muted)' }}
                         >
-                          {entry.id === 'epilogue' ? 'Epilogue' : `#${entry.id}`}
-                        </span>
-                        {entry.title && (
-                          <span
-                            className="ml-2 truncate text-xs"
-                            style={{ color: 'var(--text-secondary)' }}
-                          >
-                            {entry.title}
-                          </span>
-                        )}
+                          Recent
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {recentIds.map((id) => (
+                            <button
+                              key={id}
+                              type="button"
+                              onClick={() => finishNavigation(id)}
+                              className="min-h-9 rounded-lg border px-3 py-1.5 text-xs font-bold transition-opacity hover:opacity-85"
+                              style={{
+                                backgroundColor: 'var(--bg-elevated)',
+                                borderColor: 'var(--border-subtle)',
+                                color: 'var(--accent-crimson)',
+                              }}
+                            >
+                              {formatEntryChipLabel(id)}
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                      <span
-                        className="shrink-0 text-xs"
+                    )}
+
+                    <div>
+                      <p
+                        className="mb-1.5 text-[11px] font-bold uppercase tracking-wider"
                         style={{ color: 'var(--text-muted)' }}
                       >
-                        p. {entry.page}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+                        Quick Jump
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(['1000', 'epilogue'] as const).map((id) => (
+                          <button
+                            key={id}
+                            type="button"
+                            onClick={() => finishNavigation(id)}
+                            className="min-h-9 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-85"
+                            style={{
+                              backgroundColor:
+                                activeId === id
+                                  ? 'var(--accent-gold-soft)'
+                                  : 'var(--bg-elevated)',
+                              borderColor:
+                                activeId === id
+                                  ? 'var(--accent-gold)'
+                                  : 'var(--border-subtle)',
+                              color: 'var(--text-primary)',
+                            }}
+                          >
+                            {formatEntryChipLabel(id)}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {showSuggestions && (
+                  <ul role="listbox" className="space-y-1">
+                    {suggestions.map((entry, idx) => {
+                      const isPrimaryExact = idx === 0 && hasExactNumericMatch;
+                      return (
+                        <li key={entry.id}>
+                          <button
+                            type="button"
+                            onClick={() => finishNavigation(entry.id)}
+                            className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:opacity-90"
+                            style={{
+                              backgroundColor:
+                                isPrimaryExact || entry.id === activeId
+                                  ? 'var(--accent-gold-soft)'
+                                  : 'transparent',
+                            }}
+                          >
+                            <div className="min-w-0">
+                              <span
+                                className="font-display font-bold"
+                                style={{ color: 'var(--accent-crimson)' }}
+                              >
+                                {isPrimaryExact
+                                  ? `Jump to ${formatEntryChipLabel(entry.id)}`
+                                  : formatEntryChipLabel(entry.id)}
+                              </span>
+                              {entry.title && (
+                                <span
+                                  className="ml-2 truncate text-xs"
+                                  style={{ color: 'var(--text-secondary)' }}
+                                >
+                                  {entry.title}
+                                </span>
+                              )}
+                            </div>
+                            <span
+                              className="shrink-0 text-xs"
+                              style={{ color: 'var(--text-muted)' }}
+                            >
+                              p. {entry.page}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+
+                {showNotFoundInline && (
+                  <div className="space-y-2 p-1.5">
+                    <p className="text-xs font-semibold" style={{ color: 'var(--danger-text)' }}>
+                      No entry #{query} in loaded codex
+                    </p>
+                    {nearestMatches.length > 0 && (
+                      <div>
+                        <p
+                          className="mb-1 text-[11px] font-medium"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          Nearest entries:
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {nearestMatches.map((entry) => (
+                            <button
+                              key={entry.id}
+                              type="button"
+                              onClick={() => finishNavigation(entry.id)}
+                              className="min-h-9 rounded-lg border px-2.5 py-1 text-xs font-bold transition-opacity hover:opacity-85"
+                              style={{
+                                backgroundColor: 'var(--bg-elevated)',
+                                borderColor: 'var(--accent-gold)',
+                                color: 'var(--accent-crimson)',
+                              }}
+                            >
+                              #{entry.id}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
             )}
           </form>
 
@@ -272,7 +457,7 @@ export function LookupBar({
           <div className="hidden shrink-0 items-center gap-1 sm:flex">
             <button
               type="button"
-              onClick={() => quickJump('1000')}
+              onClick={() => finishNavigation('1000')}
               className="h-10 rounded-xl border px-3 text-xs font-semibold transition-colors hover:opacity-90"
               style={{
                 backgroundColor:
@@ -285,7 +470,7 @@ export function LookupBar({
             </button>
             <button
               type="button"
-              onClick={() => quickJump('epilogue')}
+              onClick={() => finishNavigation('epilogue')}
               className="h-10 rounded-xl border px-3 text-xs font-semibold transition-colors hover:opacity-90"
               style={{
                 backgroundColor:
@@ -299,40 +484,6 @@ export function LookupBar({
               Epilogue
             </button>
           </div>
-        </div>
-
-        <div className="mt-2 flex items-center gap-1.5 sm:hidden">
-          <span className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
-            Quick jump:
-          </span>
-          <button
-            type="button"
-            onClick={() => quickJump('1000')}
-            className="rounded-lg border px-2.5 py-1 text-xs font-semibold"
-            style={{
-              backgroundColor:
-                activeId === '1000' ? 'var(--accent-gold-soft)' : 'var(--bg-surface)',
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--text-primary)',
-            }}
-          >
-            1000
-          </button>
-          <button
-            type="button"
-            onClick={() => quickJump('epilogue')}
-            className="rounded-lg border px-2.5 py-1 text-xs font-semibold"
-            style={{
-              backgroundColor:
-                activeId === 'epilogue'
-                  ? 'var(--accent-gold-soft)'
-                  : 'var(--bg-surface)',
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--text-primary)',
-            }}
-          >
-            Epilogue
-          </button>
         </div>
       </div>
     </div>

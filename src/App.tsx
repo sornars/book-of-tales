@@ -144,6 +144,13 @@ export function App() {
     [setBookmarks],
   );
 
+  const removeHistoryItem = useCallback(
+    (id: string) => {
+      setHistoryTrail((prev) => prev.filter((item) => item !== id));
+    },
+    [setHistoryTrail],
+  );
+
   const handleCodexImported = useCallback((imported: TalesDataset) => {
     setDataset(imported);
     setCodexOrigin('indexeddb');
@@ -228,7 +235,13 @@ export function App() {
         dataset={dataset}
         activeId={activeId}
         onSelect={navigateTo}
-        onRemoveItem={drawerMode === 'bookmarks' ? removeBookmark : undefined}
+        onRemoveItem={
+          drawerMode === 'bookmarks'
+            ? removeBookmark
+            : drawerMode === 'history'
+              ? removeHistoryItem
+              : undefined
+        }
         onClearAll={
           drawerMode === 'bookmarks'
             ? () => setBookmarks([])

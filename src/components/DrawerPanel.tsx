@@ -142,12 +142,21 @@ export function DrawerPanel({
                       )}
                     </button>
 
-                    {mode === 'bookmarks' && onRemoveItem && (
+                    {onRemoveItem && (
                       <button
                         type="button"
                         onClick={() => onRemoveItem(id)}
-                        aria-label={`Remove bookmark ${id}`}
-                        className="rounded-lg p-1.5"
+                        aria-label={
+                          mode === 'bookmarks'
+                            ? `Remove bookmark ${id}`
+                            : `Remove ${id} from history`
+                        }
+                        title={
+                          mode === 'bookmarks'
+                            ? `Remove bookmark ${id}`
+                            : `Remove ${id} from history`
+                        }
+                        className="rounded-lg p-1.5 transition-opacity hover:opacity-80"
                         style={{ color: 'var(--text-muted)' }}
                       >
                         <X className="h-4 w-4" />

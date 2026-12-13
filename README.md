@@ -68,7 +68,7 @@ The production build (`npm run build`) automatically excludes any local `public/
 ## Project Structure
 
 - `src/` — React + TypeScript + Tailwind CSS v4 Book of Tales reader PWA
-- `public/` — Static assets (`icon.svg`, `CNAME`) and optional gitignored local `tales.json`
+- `public/` — Static assets (PWA icons, `CNAME`) and optional gitignored local `tales.json`
 - `pipeline/` — Local Python extraction, OCR, parsing, and verification scripts
 - `data/` — Gitignored local workspace for the source PDF, extracted page JPEGs, OCR JSONs, and parse reports
 

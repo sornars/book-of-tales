@@ -94,13 +94,10 @@ export function App() {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', resolvedTheme);
-    const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) {
-      metaTheme.setAttribute(
-        'content',
-        resolvedTheme === 'candlelight' ? '#2c1816' : '#6d1b20',
-      );
-    }
+    const themeColor = resolvedTheme === 'candlelight' ? '#2c1816' : '#6d1b20';
+    document.querySelectorAll('meta[name="theme-color"]').forEach((metaTheme) => {
+      metaTheme.setAttribute('content', themeColor);
+    });
   }, [resolvedTheme]);
 
   useEffect(() => {
@@ -273,7 +270,7 @@ export function App() {
   const activeBookmark = getBookmarkItem(bookmarks, activeId);
 
   return (
-    <div className="min-h-dvh pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
+    <div className="safe-shell-pt min-h-dvh pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
       <div
         className="safe-top-cap pointer-events-none fixed inset-x-0 top-0 z-40"
         aria-hidden="true"

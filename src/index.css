@@ -3,6 +3,7 @@
 :root,
 html[data-theme='parchment'] {
   color-scheme: light;
+  --fk-top-inset: env(safe-area-inset-top, 0px);
   --bg-page: #f6f0e2;
   --bg-surface: #fbf7ed;
   --bg-elevated: #efe6d2;
@@ -185,37 +186,25 @@ body {
   border-bottom: 2px solid var(--accent-gold);
 }
 
+@supports (-webkit-touch-callout: none) {
+  :root {
+    --fk-top-inset: max(env(safe-area-inset-top, 0px), 12px);
+  }
+}
+
 .safe-top-cap {
-  height: env(safe-area-inset-top, 0px);
+  height: var(--fk-top-inset);
   background-color: var(--bg-leather-top);
 }
 
-.safe-header-pt {
-  padding-top: calc(0.75rem + env(safe-area-inset-top, 0px));
+.safe-shell-pt {
+  padding-top: var(--fk-top-inset);
 }
 
 .safe-sticky-top {
-  top: env(safe-area-inset-top, 0px);
+  top: var(--fk-top-inset);
 }
 
 .safe-drawer-pt {
-  padding-top: calc(0.875rem + env(safe-area-inset-top, 0px));
-}
-
-@media (display-mode: standalone) {
-  .safe-top-cap {
-    height: calc(env(safe-area-inset-top, 0px) * 1.25);
-  }
-
-  .safe-header-pt {
-    padding-top: calc(0.75rem + env(safe-area-inset-top, 0px) * 1.4);
-  }
-
-  .safe-sticky-top {
-    top: calc(env(safe-area-inset-top, 0px) * 1.25);
-  }
-
-  .safe-drawer-pt {
-    padding-top: calc(0.875rem + env(safe-area-inset-top, 0px) * 1.4);
-  }
+  padding-top: calc(0.875rem + var(--fk-top-inset));
 }

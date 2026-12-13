@@ -5,7 +5,7 @@ Roadmap for the next three table-ergonomics milestones on top of the indexed 1,2
 ## Recommended Execution Order
 
 ```text
-Milestone 1 (#2: Mobile Keypad & LAN Hosting)
+Milestone 1 (#2: Mobile Keypad & Deployment to futureking.sornars.com)
    └──► Milestone 2 (#3: Location # & Age # Auto-Calculator)
            └──► Milestone 3 (#5: Interactive Skill Check Roller)
 ```
@@ -14,9 +14,9 @@ Implement **Milestone 2** before **Milestone 3** so the Skill Check Roller reuse
 
 ---
 
-## Milestone 1 — Phone-Friendly 4-Digit Keypad & LAN Table Hosting (#2)
+## Milestone 1 — Phone-Friendly 4-Digit Keypad & Static Deployment to `futureking.sornars.com` (#2)
 
-**Goal:** Enable 1-handed 4-digit entry jumps on mobile without wrestling with a full system keyboard, and let everyone at the table open/install the PWA over local Wi-Fi.
+**Goal:** Enable 1-handed 4-digit entry jumps on mobile without wrestling with a full system keyboard, and deploy the PWA publicly at `https://futureking.sornars.com` with client-side `tales.json` import into browser IndexedDB—keeping copyrighted Book of Tales prose strictly off git and off the public server.
 
 ### Deliverables
 
@@ -24,13 +24,20 @@ Implement **Milestone 2** before **Milestone 3** so the Skill Check Roller reuse
    - Add a prominent keypad button inside `LookupBar` opening a bottom-sheet/modal `0–9` touch grid (48px+ tap targets).
    - Live 4-digit entry slot display (`_ _ _ _`) with instant codex lookup feedback (shows whether the typed ID exists and previews its book page number).
    - `Backspace`, `Clear`, quick-jump chips (`1000`, `Epilogue`), and an optional **Auto-jump on 4th digit** toggle (persisted in `useLocalStorage`).
-2. **LAN Hosting Scripts (`package.json`, `README.md`)**
-   - Add `"dev:lan": "vite --host"` and `"preview:lan": "vite preview --host"` scripts for exposing the app to phones/tablets on the local network.
-   - Document LAN workflow and PWA installation notes in `README.md` (including refreshing the service worker if `public/tales.json` is regenerated locally).
+2. **Client-Side Codex Import into IndexedDB (`src/lib/codexStorage.ts`, `src/lib/talesLoader.ts`, `src/components/CodexManagerModal.tsx`)**
+   - Load priority in `talesLoader.ts`:
+     1. Imported codex persisted in browser `IndexedDB` (works fully offline on `futureking.sornars.com` as an installed PWA).
+     2. Local `/tales.json` (seamless during `npm run dev` on your own machine).
+     3. Bundled `SAMPLE_TALES` fallback.
+   - `CodexManagerModal.tsx` (opened from the codex badge in `HeaderBar`): file picker (`accept=".json,application/json"`) + schema validation (`meta`, `entries`), status summary (e.g., `Full Codex · 1,296 entries stored locally`), and `Clear / Re-import` actions.
+3. **Copyright-Safe Production Build & 1-Step Deploy to `futureking.sornars.com`**
+   - **Build guard (`vite.config.ts`)**: Exclude any local `public/tales.json` from `dist/` during `vite build` so a local production build or deploy can never accidentally publish copyrighted Book of Tales text publicly (while `public/tales.json` continues serving in `vite dev`).
+   - **Static deploy setup**: Configure root `base: '/'`, add a GitHub Actions workflow (`.github/workflows/deploy.yml`) + `public/CNAME` (`futureking.sornars.com`) for push-to-deploy static hosting (also compatible with Cloudflare Pages / Netlify pointing at `npm run build` → `dist/`), and document the one-time `CNAME` DNS record for `futureking.sornars.com` in `README.md`.
 
 ### Verification Criteria
 
-- `npm run typecheck`, `npm test` (unit tests for keypad input/auto-jump state helpers), and `npm run build`.
+- `npm run typecheck`, `npm test` (unit tests for keypad input/auto-jump state helpers, IndexedDB storage/validation, and loader priority), and `npm run build`.
+- Verify `dist/tales.json` does **not** exist after `npm run build` even when `public/tales.json` is present locally.
 - Manual viewport check at `375px` width confirming no horizontal overflow and comfortable thumb reach.
 
 ---

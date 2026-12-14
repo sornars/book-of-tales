@@ -41,6 +41,8 @@ const CLOUDFLARE_HEADERS = `/sw.js
   Cache-Control: no-cache, must-revalidate
 /manifest.webmanifest
   Cache-Control: no-cache, must-revalidate
+/api/*
+  Cache-Control: private, no-store
 `;
 
 /**
@@ -109,6 +111,7 @@ export function createCodexViteConfig(
         workbox: {
           globIgnores: workboxIgnores,
           cleanupOutdatedCaches: true,
+          navigateFallbackDenylist: [/^\/api\//],
         },
         manifest,
       }),

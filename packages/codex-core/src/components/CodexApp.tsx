@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CodexConfigProvider } from '../context/CodexConfigContext';
+import { useCodexSync } from '../hooks/useCodexSync';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { usePwaUpdater } from '../hooks/usePwaUpdater';
 import { useResolvedTheme } from '../hooks/useResolvedTheme';
@@ -33,6 +34,7 @@ import type {
   ThemeMode,
 } from '../types/tale';
 import { CodexManagerModal } from './CodexManagerModal';
+import { CodexUpdateBanner } from './CodexUpdateBanner';
 import { DrawerPanel } from './DrawerPanel';
 import { HeaderBar } from './HeaderBar';
 import { LookupBar } from './LookupBar';
@@ -369,6 +371,15 @@ export function CodexApp({ config }: CodexAppProps) {
     [config.renderHomeView, defaultEntryId, replaceToHome],
   );
 
+  const codexSync = useCodexSync({
+    storagePrefix,
+    dbName,
+    defaultTitle: defaultDatasetTitle,
+    expectedGameId: gameId,
+    allowMissingGameId,
+    onSynced: handleCodexImported,
+  });
+
   const handleCodexCleared = useCallback(() => {
     loadCodexWithOrigin(codexLoadOptions).then(({ dataset: loaded, origin }) => {
       setDataset(loaded);
@@ -488,6 +499,7 @@ export function CodexApp({ config }: CodexAppProps) {
         open={codexModalOpen}
         dataset={dataset}
         origin={codexOrigin}
+        codexSync={codexSync}
         onImported={handleCodexImported}
         onCleared={handleCodexCleared}
         onClose={() => setCodexModalOpen(false)}
@@ -531,11 +543,25 @@ export function CodexApp({ config }: CodexAppProps) {
         onClose: () => setActiveToolId(null),
       })}
 
-      <UpdateBanner
-        visible={pwaUpdate.updateAvailable && !pwaUpdate.dismissed}
-        onApplyUpdate={pwaUpdate.applyUpdate}
-        onDismiss={pwaUpdate.dismissBanner}
-      />
+      {(codexSync.updateAvailable && !codexSync.dismissed) ||
+      (pwaUpdate.updateAvailable && !pwaUpdate.dismissed) ? (
+        <div className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-md space-y-2">
+          <CodexUpdateBanner
+            inline
+            visible={codexSync.updateAvailable && !codexSync.dismissed}
+            entryCount={codexSync.remoteMeta?.entryCount}
+            syncing={codexSync.status === 'syncing'}
+            onSync={() => void codexSync.syncNow()}
+            onDismiss={codexSync.dismissBanner}
+          />
+          <UpdateBanner
+            inline
+            visible={pwaUpdate.updateAvailable && !pwaUpdate.dismissed}
+            onApplyUpdate={pwaUpdate.applyUpdate}
+            onDismiss={pwaUpdate.dismissBanner}
+          />
+        </div>
+      ) : null}
     </div>
   );
 

@@ -1,0 +1,2 @@
+#!/bin/sh
+node scripts/upload-codex.mjs --if-changed --quiet-if-unchanged || echo "[post-commit] Codex R2 upload skipped (run 'npm run upload:codex' when ready)."

@@ -8,6 +8,10 @@ export {
 export { LinkedText } from './components/LinkedText';
 export { DestinyFaceIcon } from './components/RichParagraphList';
 export { CodexConfigProvider, useCodexConfig } from './context/CodexConfigContext';
+export {
+  useCodexSync,
+  type CodexSyncState,
+} from './hooks/useCodexSync';
 export { useLocalStorage } from './hooks/useLocalStorage';
 export { useModalBehavior } from './hooks/useModalBehavior';
 export {
@@ -24,6 +28,7 @@ export {
   validateTalesDataset,
   type CodexStorageOptions,
 } from './lib/codexStorage';
+export type { CodexSyncStatus, RemoteCodexMeta } from './lib/codexSync';
 export {
   defaultNormalizeEntryId,
   findNearestEntries,

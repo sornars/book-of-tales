@@ -6,8 +6,16 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from pipeline.core.ocr_patches import apply_ocr_patches, load_ocr_patches
 
 MIN_ENTRY_ID = 1
 MAX_ENTRY_ID = 2600
@@ -834,7 +842,11 @@ def parse_directory(
     out_tales: Path,
     out_report: Path,
     matrices_json: Path | None = None,
+    patches_file: Path | None = None,
 ) -> dict:
+    effective_patches = patches_file if patches_file is not None else (ocr_dir.parent / "ocr_patches.json")
+    patch_summary: dict | None = None
+
     entry_files = sorted(ocr_dir.glob("entry_*.json"))
     if entry_files:
         records = [json.loads(p.read_text(encoding="utf-8")) for p in entry_files]
@@ -846,7 +858,20 @@ def parse_directory(
                 f"No OCR JSON files (entry_*.json or page_*.json) found in {ocr_dir}."
             )
         pages = [json.loads(p.read_text(encoding="utf-8")) for p in ocr_files]
+        if effective_patches.is_file():
+            pages, patch_summary = apply_ocr_patches(pages, load_ocr_patches(effective_patches))
         dataset, report = parse_pages_to_dataset(pages)
+
+    if patch_summary is not None:
+        patch_warnings = patch_summary.get("warnings", [])
+        if patch_warnings:
+            report["warnings"] = list(report.get("warnings", [])) + patch_warnings
+            report["warningCount"] = int(report.get("warningCount", 0)) + len(patch_warnings)
+        report["ocrPatches"] = {
+            "applied": patch_summary["applied"],
+            "alreadyApplied": patch_summary["alreadyApplied"],
+            "unmatched": patch_summary["unmatched"],
+        }
 
     if matrices_json is not None and matrices_json.is_file():
         matrices_data = json.loads(matrices_json.read_text(encoding="utf-8"))
@@ -885,6 +910,17 @@ def main() -> None:
         default=None,
         help="Optional matrices.json whose encounterTables/reactionMatrices attach to dataset.extras.",
     )
+    parser.add_argument(
+        "--patches-file",
+        type=Path,
+        default=None,
+        help="Optional ocr_patches.json (defaults to <ocr-dir>/../ocr_patches.json if present).",
+    )
+    parser.add_argument(
+        "--upload",
+        action="store_true",
+        help="Upload scheherazade/tales.json to private R2 if changed.",
+    )
     args = parser.parse_args()
 
     report = parse_directory(
@@ -892,8 +928,16 @@ def main() -> None:
         out_tales=args.out_tales,
         out_report=args.out_report,
         matrices_json=args.matrices_json,
+        patches_file=args.patches_file,
     )
     print(json.dumps(report, indent=2))
+
+    if args.upload:
+        subprocess.run(
+            ["node", str(REPO_ROOT / "scripts" / "upload-codex.mjs"), "scheherazade", "--if-changed"],
+            cwd=REPO_ROOT,
+            check=True,
+        )
 
 
 if __name__ == "__main__":

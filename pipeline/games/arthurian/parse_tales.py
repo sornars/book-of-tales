@@ -6,8 +6,16 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import subprocess
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from pipeline.core.ocr_patches import apply_ocr_patches, load_ocr_patches
 
 ENTRY_MARKER_RE = re.compile(r"^===\s*ENTRY\s+([0-9]{4}|epilogue)\s*===$", re.IGNORECASE)
 STANDALONE_HEADER_RE = re.compile(r"^\s*([1-3][0-9]{3}|epilogue)\s*$", re.IGNORECASE)
@@ -475,6 +483,7 @@ def parse_directory(
     ocr_dir: Path,
     out_tales: Path,
     out_report: Path,
+    patches_file: Path | None = None,
 ) -> dict:
     ocr_files = sorted(ocr_dir.glob("page_*.json"))
     if not ocr_files:
@@ -483,7 +492,23 @@ def parse_directory(
         )
 
     pages = [json.loads(p.read_text(encoding="utf-8")) for p in ocr_files]
+    effective_patches = patches_file if patches_file is not None else (ocr_dir.parent / "ocr_patches.json")
+    patch_summary: dict | None = None
+    if effective_patches.is_file():
+        pages, patch_summary = apply_ocr_patches(pages, load_ocr_patches(effective_patches))
+
     dataset, report = parse_pages_to_dataset(pages)
+
+    if patch_summary is not None:
+        patch_warnings = patch_summary.get("warnings", [])
+        if patch_warnings:
+            report["warnings"] = list(report.get("warnings", [])) + patch_warnings
+            report["warningCount"] = int(report.get("warningCount", 0)) + len(patch_warnings)
+        report["ocrPatches"] = {
+            "applied": patch_summary["applied"],
+            "alreadyApplied": patch_summary["alreadyApplied"],
+            "unmatched": patch_summary["unmatched"],
+        }
 
     out_tales.parent.mkdir(parents=True, exist_ok=True)
     out_report.parent.mkdir(parents=True, exist_ok=True)
@@ -499,14 +524,33 @@ def main() -> None:
     parser.add_argument("--ocr-dir", type=Path, default=Path("data/futureking/ocr"))
     parser.add_argument("--out-tales", type=Path, default=Path("apps/futureking/public/tales.json"))
     parser.add_argument("--out-report", type=Path, default=Path("data/futureking/parse_report.json"))
+    parser.add_argument(
+        "--patches-file",
+        type=Path,
+        default=None,
+        help="Optional ocr_patches.json (defaults to <ocr-dir>/../ocr_patches.json if present).",
+    )
+    parser.add_argument(
+        "--upload",
+        action="store_true",
+        help="Upload futureking/tales.json to private R2 if changed.",
+    )
     args = parser.parse_args()
 
     report = parse_directory(
         ocr_dir=args.ocr_dir,
         out_tales=args.out_tales,
         out_report=args.out_report,
+        patches_file=args.patches_file,
     )
     print(json.dumps(report, indent=2))
+
+    if args.upload:
+        subprocess.run(
+            ["node", str(REPO_ROOT / "scripts" / "upload-codex.mjs"), "futureking", "--if-changed"],
+            cwd=REPO_ROOT,
+            check=True,
+        )
 
 
 if __name__ == "__main__":

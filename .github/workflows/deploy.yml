@@ -69,6 +69,9 @@ jobs:
     if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -78,12 +81,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: futureking-dist
-          path: dist
+          path: apps/futureking/dist
 
       - name: Install Wrangler
         run: npm install -g wrangler@4
 
       - name: Ensure Cloudflare Pages project exists and deploy
+        working-directory: apps/futureking
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -99,6 +103,9 @@ jobs:
     if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -108,12 +115,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: scheherazade-dist
-          path: dist
+          path: apps/scheherazade/dist
 
       - name: Install Wrangler
         run: npm install -g wrangler@4
 
       - name: Ensure Cloudflare Pages project exists and deploy
+        working-directory: apps/scheherazade
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

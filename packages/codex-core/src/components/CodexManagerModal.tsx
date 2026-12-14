@@ -1,7 +1,21 @@
-import { CheckCircle2, Database, FileUp, ShieldCheck, Trash2, X } from 'lucide-react';
-import { useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import {
+  CheckCircle2,
+  CloudDownload,
+  Database,
+  Eye,
+  EyeOff,
+  FileUp,
+  KeyRound,
+  RefreshCw,
+  ShieldCheck,
+  Trash2,
+  Unlink,
+  X,
+} from 'lucide-react';
+import { useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
 import { useCodexConfig } from '../context/CodexConfigContext';
 import { useModalBehavior } from '../hooks/useModalBehavior';
+import type { CodexSyncState } from '../hooks/useCodexSync';
 import {
   clearImportedCodex,
   MAX_CODEX_FILE_BYTES,
@@ -15,6 +29,7 @@ interface CodexManagerModalProps {
   open: boolean;
   dataset: TalesDataset;
   origin: CodexOrigin;
+  codexSync: CodexSyncState;
   onImported: (dataset: TalesDataset) => void;
   onCleared: () => void;
   onClose: () => void;
@@ -30,6 +45,7 @@ export function CodexManagerModal({
   open,
   dataset,
   origin,
+  codexSync,
   onImported,
   onCleared,
   onClose,
@@ -40,10 +56,16 @@ export function CodexManagerModal({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [keyInput, setKeyInput] = useState('');
+  const [showKey, setShowKey] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   if (!open) return null;
+
+  const isSyncBusy =
+    codexSync.status === 'checking' || codexSync.status === 'syncing';
+  const isBusy = busy || isSyncBusy;
 
   const processFile = async (file: File) => {
     setBusy(true);
@@ -63,6 +85,7 @@ export function CodexManagerModal({
       };
       const validated = validateTalesDataset(parsed, storageOpts);
       await saveImportedCodex(validated, storageOpts);
+      codexSync.clearLocalSha256();
       onImported(validated);
       setSuccessMsg(
         `Imported ${validated.meta.entryCount.toLocaleString()} entries into local browser storage.`,
@@ -76,6 +99,39 @@ export function CodexManagerModal({
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleConnectAndSync = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSuccessMsg(null);
+    const ok = await codexSync.syncNow(keyInput);
+    if (ok) {
+      setKeyInput('');
+      setShowKey(false);
+      setSuccessMsg('Connected and synced codex into local browser storage.');
+    }
+  };
+
+  const handleManualSync = async () => {
+    setError(null);
+    setSuccessMsg(null);
+    const ok = await codexSync.syncNow();
+    if (ok) {
+      setSuccessMsg('Synced latest codex into local browser storage.');
+    }
+  };
+
+  const handleCheck = async () => {
+    setError(null);
+    setSuccessMsg(null);
+    await codexSync.checkForCodexUpdate();
+  };
+
+  const handleDisconnect = () => {
+    setError(null);
+    setSuccessMsg(null);
+    codexSync.disconnectSync();
   };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
@@ -101,6 +157,7 @@ export function CodexManagerModal({
     setSuccessMsg(null);
     try {
       await clearImportedCodex({ dbName });
+      codexSync.clearLocalSha256();
       onCleared();
       setSuccessMsg('Removed imported codex from this device.');
     } catch (err) {
@@ -179,6 +236,146 @@ export function CodexManagerModal({
           </div>
         </div>
 
+        {/* Domain Sync (Private R2) */}
+        <section
+          className="mt-4 space-y-3 rounded-xl border p-3.5"
+          style={{
+            backgroundColor: 'var(--bg-elevated)',
+            borderColor: codexSync.updateAvailable
+              ? 'var(--accent-gold)'
+              : 'var(--border-subtle)',
+          }}
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <CloudDownload
+                  className="h-4 w-4 shrink-0"
+                  style={{ color: 'var(--accent-primary)' }}
+                />
+                <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                  Domain Sync (Private R2)
+                </p>
+              </div>
+              <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
+                {codexSync.syncKey
+                  ? codexSync.status === 'syncing'
+                    ? 'Downloading & saving codex…'
+                    : codexSync.status === 'checking'
+                      ? 'Checking domain for updates…'
+                      : codexSync.updateAvailable
+                        ? `Update ready${codexSync.remoteMeta ? ` · ${codexSync.remoteMeta.entryCount.toLocaleString()} entries (${codexSync.remoteMeta.sha256.slice(0, 8)})` : ''}`
+                        : codexSync.status === 'up-to-date'
+                          ? `Up to date${codexSync.localSha256 ? ` · ${codexSync.localSha256.slice(0, 8)}` : ''}`
+                          : codexSync.status === 'unauthorized'
+                            ? 'Invalid sync passphrase.'
+                            : codexSync.status === 'not-found'
+                              ? 'No uploaded codex found yet.'
+                              : codexSync.status === 'unconfigured'
+                                ? 'Domain sync API unavailable on this host.'
+                                : `Connected${codexSync.localSha256 ? ` · ${codexSync.localSha256.slice(0, 8)}` : ''}`
+                  : 'Sync updates directly from your domain instead of re-importing files.'}
+              </p>
+            </div>
+          </div>
+
+          {codexSync.syncKey ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => void handleCheck()}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-85 disabled:opacity-50"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${codexSync.status === 'checking' ? 'animate-spin' : ''}`}
+                />
+                <span>Check</span>
+              </button>
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => void handleManualSync()}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-opacity hover:opacity-90 disabled:opacity-50"
+                style={{
+                  backgroundColor: codexSync.updateAvailable
+                    ? 'var(--accent-primary)'
+                    : 'var(--bg-surface)',
+                  borderColor: codexSync.updateAvailable
+                    ? 'var(--accent-primary)'
+                    : 'var(--accent-gold)',
+                  color: codexSync.updateAvailable ? '#ffffff' : 'var(--accent-primary)',
+                }}
+              >
+                <CloudDownload className="h-3.5 w-3.5" />
+                <span>{codexSync.status === 'syncing' ? 'Syncing…' : 'Sync Now'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={handleDisconnect}
+                className="ml-auto inline-flex min-h-9 items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-opacity hover:opacity-85 disabled:opacity-50"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--text-muted)',
+                }}
+              >
+                <Unlink className="h-3.5 w-3.5" />
+                <span>Disconnect</span>
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={(e) => void handleConnectAndSync(e)} className="space-y-2">
+              <div className="flex items-center gap-1.5">
+                <div className="relative min-w-0 flex-1">
+                  <KeyRound
+                    className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2"
+                    style={{ color: 'var(--text-muted)' }}
+                  />
+                  <input
+                    type={showKey ? 'text' : 'password'}
+                    value={keyInput}
+                    onChange={(e) => setKeyInput(e.target.value)}
+                    placeholder="Enter sync passphrase"
+                    autoComplete="current-password"
+                    disabled={isBusy}
+                    className="min-h-10 w-full rounded-xl border py-2 pr-9 pl-8 text-sm outline-none"
+                    style={{
+                      backgroundColor: 'var(--bg-surface)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-primary)',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowKey((prev) => !prev)}
+                    aria-label={showKey ? 'Hide passphrase' : 'Show passphrase'}
+                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-1 opacity-75 hover:opacity-100"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
+                    {showKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
+                <button
+                  type="submit"
+                  disabled={isBusy || !keyInput.trim()}
+                  className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                  style={{ backgroundColor: 'var(--accent-primary)' }}
+                >
+                  <CloudDownload className="h-3.5 w-3.5" />
+                  <span>{codexSync.status === 'syncing' ? 'Syncing…' : 'Connect & Sync'}</span>
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
+
         {/* Dropzone & file picker */}
         <div
           onDragOver={(e) => {
@@ -214,7 +411,7 @@ export function CodexManagerModal({
 
           <button
             type="button"
-            disabled={busy}
+            disabled={isBusy}
             onClick={() => fileInputRef.current?.click()}
             className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold text-white transition-opacity disabled:opacity-50"
             style={{ backgroundColor: 'var(--accent-primary)' }}
@@ -224,7 +421,7 @@ export function CodexManagerModal({
           </button>
         </div>
 
-        {error && (
+        {(error || codexSync.errorMessage) && (
           <div
             className="mt-3 rounded-xl border px-3.5 py-2.5 text-xs font-medium"
             style={{
@@ -233,7 +430,7 @@ export function CodexManagerModal({
               color: 'var(--danger-text)',
             }}
           >
-            {error}
+            {error ?? codexSync.errorMessage}
           </div>
         )}
 
@@ -273,7 +470,7 @@ export function CodexManagerModal({
         {origin === 'indexeddb' && (
           <button
             type="button"
-            disabled={busy}
+            disabled={isBusy}
             onClick={() => void handleClear()}
             className="mt-3 flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border px-4 py-2 text-xs font-semibold transition-opacity hover:opacity-85 disabled:opacity-50"
             style={{

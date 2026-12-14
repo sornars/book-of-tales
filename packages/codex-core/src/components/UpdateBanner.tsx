@@ -2,12 +2,14 @@ import { RefreshCw, X } from 'lucide-react';
 
 interface UpdateBannerProps {
   visible: boolean;
+  inline?: boolean;
   onApplyUpdate: () => void;
   onDismiss: () => void;
 }
 
 export function UpdateBanner({
   visible,
+  inline = false,
   onApplyUpdate,
   onDismiss,
 }: UpdateBannerProps) {
@@ -19,7 +21,11 @@ export function UpdateBanner({
     <div
       role="status"
       aria-live="polite"
-      className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-md"
+      className={
+        inline
+          ? undefined
+          : 'fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto max-w-md'
+      }
     >
       <div
         className="flex items-center justify-between gap-3 rounded-2xl border px-3.5 py-2.5 shadow-2xl"

@@ -5,7 +5,7 @@ export default createCodexViteConfig({
     name: 'Future King — Book of Tales',
     short_name: 'Future King',
     description: 'Companion Book of Tales reader for Tales of the Arthurian Knights',
-    theme_color: '#7c1d26',
+    theme_color: '#6d1b20',
     background_color: '#f6f0e2',
     display: 'standalone',
     start_url: './',

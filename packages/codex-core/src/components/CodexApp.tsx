@@ -122,15 +122,13 @@ export function CodexApp({ config }: CodexAppProps) {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', resolvedTheme);
-    const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) {
-      metaTheme.setAttribute(
-        'content',
-        resolvedTheme === 'candlelight'
-          ? themeMetaColors.candlelight
-          : themeMetaColors.parchment,
-      );
-    }
+    const themeColor =
+      resolvedTheme === 'candlelight'
+        ? themeMetaColors.candlelight
+        : themeMetaColors.parchment;
+    document.querySelectorAll('meta[name="theme-color"]').forEach((metaTheme) => {
+      metaTheme.setAttribute('content', themeColor);
+    });
   }, [resolvedTheme, themeMetaColors.candlelight, themeMetaColors.parchment]);
 
   useEffect(() => {
@@ -304,7 +302,7 @@ export function CodexApp({ config }: CodexAppProps) {
   const activeTool = extraHeaderTools.find((tool) => tool.id === activeToolId) ?? null;
 
   const content = (
-    <div className="min-h-dvh pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
+    <div className="safe-shell-pt min-h-dvh pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
       <div
         className="safe-top-cap pointer-events-none fixed inset-x-0 top-0 z-40"
         aria-hidden="true"

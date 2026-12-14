@@ -10,6 +10,11 @@ export { DestinyFaceIcon } from './components/RichParagraphList';
 export { CodexConfigProvider, useCodexConfig } from './context/CodexConfigContext';
 export { useLocalStorage } from './hooks/useLocalStorage';
 export { useModalBehavior } from './hooks/useModalBehavior';
+export {
+  usePwaUpdater,
+  type PwaUpdateStatus,
+  type PwaUpdaterState,
+} from './hooks/usePwaUpdater';
 export { useResolvedTheme } from './hooks/useResolvedTheme';
 export { useWakeLock } from './hooks/useWakeLock';
 export {

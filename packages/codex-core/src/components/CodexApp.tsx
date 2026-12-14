@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CodexConfigProvider } from '../context/CodexConfigContext';
 import { useLocalStorage } from '../hooks/useLocalStorage';
+import { usePwaUpdater } from '../hooks/usePwaUpdater';
 import { useResolvedTheme } from '../hooks/useResolvedTheme';
 import { useWakeLock } from '../hooks/useWakeLock';
 import {
@@ -37,6 +38,7 @@ import { HeaderBar } from './HeaderBar';
 import { LookupBar } from './LookupBar';
 import { SettingsModal } from './SettingsModal';
 import { TaleView } from './TaleView';
+import { UpdateBanner } from './UpdateBanner';
 
 interface CodexAppProps {
   config: GameConfig;
@@ -101,6 +103,7 @@ export function CodexApp({ config }: CodexAppProps) {
   );
   const { supported: wakeLockSupported, active: wakeLockActive } =
     useWakeLock(wakeLockEnabled);
+  const pwaUpdate = usePwaUpdater();
 
   const [rawBookmarks, setBookmarks] = useLocalStorage<BookmarkItem[]>(
     `${storagePrefix}bookmarks`,
@@ -478,6 +481,7 @@ export function CodexApp({ config }: CodexAppProps) {
         dataset={dataset}
         codexOrigin={codexOrigin}
         onOpenCodexManager={() => setCodexModalOpen(true)}
+        pwaUpdate={pwaUpdate}
       />
 
       <CodexManagerModal
@@ -526,6 +530,12 @@ export function CodexApp({ config }: CodexAppProps) {
         onNavigate: navigateTo,
         onClose: () => setActiveToolId(null),
       })}
+
+      <UpdateBanner
+        visible={pwaUpdate.updateAvailable && !pwaUpdate.dismissed}
+        onApplyUpdate={pwaUpdate.applyUpdate}
+        onDismiss={pwaUpdate.dismissBanner}
+      />
     </div>
   );
 

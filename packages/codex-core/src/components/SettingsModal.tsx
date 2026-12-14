@@ -3,6 +3,7 @@ import {
   Dices,
   Monitor,
   Moon,
+  RefreshCw,
   Settings,
   Smartphone,
   Sun,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useCodexConfig } from '../context/CodexConfigContext';
 import { useModalBehavior } from '../hooks/useModalBehavior';
+import type { PwaUpdaterState, PwaUpdateStatus } from '../hooks/usePwaUpdater';
 import { isAssistFeatureEnabled, type AssistOptionsState } from '../lib/assistOptions';
 import type { CodexOrigin } from '../lib/talesLoader';
 import type { FontScale, ResolvedTheme, TalesDataset, ThemeMode } from '../types/tale';
@@ -37,6 +39,7 @@ interface SettingsModalProps {
   dataset: TalesDataset;
   codexOrigin: CodexOrigin;
   onOpenCodexManager: () => void;
+  pwaUpdate: PwaUpdaterState;
 }
 
 const THEME_OPTIONS: Array<{
@@ -116,6 +119,7 @@ export function SettingsModal({
   dataset,
   codexOrigin,
   onOpenCodexManager,
+  pwaUpdate,
 }: SettingsModalProps) {
   const {
     autoJumpMode,
@@ -142,6 +146,15 @@ export function SettingsModal({
       : codexOrigin === 'local-file'
         ? 'Local dev codex (/tales.json)'
         : 'Built-in Sample Codex';
+
+  const UPDATE_STATUS_TEXT: Record<PwaUpdateStatus, string> = {
+    'update-available': 'A new version is ready to load.',
+    checking: 'Checking for updates…',
+    'up-to-date': 'You are running the latest version.',
+    unsupported: 'Update checks require an installed production build.',
+    error: 'Could not reach server to check for updates.',
+    idle: 'Checks automatically when returning to the app.',
+  };
 
   return (
     <div
@@ -412,6 +425,57 @@ export function SettingsModal({
             >
               Manage
             </button>
+          </section>
+
+          {/* App Updates */}
+          <section
+            className="flex items-center justify-between gap-3 rounded-xl border p-3.5"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: pwaUpdate.updateAvailable
+                ? 'var(--accent-gold)'
+                : 'var(--border-subtle)',
+            }}
+          >
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <RefreshCw
+                  className={`h-3.5 w-3.5 shrink-0 ${pwaUpdate.status === 'checking' ? 'animate-spin' : ''}`}
+                  style={{ color: 'var(--accent-primary)' }}
+                />
+                <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                  App Updates
+                </p>
+              </div>
+              <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
+                {UPDATE_STATUS_TEXT[pwaUpdate.status]}
+              </p>
+            </div>
+            {pwaUpdate.updateAvailable ? (
+              <button
+                type="button"
+                onClick={pwaUpdate.applyUpdate}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-white transition-opacity hover:opacity-90"
+                style={{ backgroundColor: 'var(--accent-primary)' }}
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>Refresh</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={pwaUpdate.status === 'checking'}
+                onClick={() => void pwaUpdate.checkForUpdate()}
+                className="shrink-0 rounded-xl border px-3 py-2 text-xs font-bold transition-opacity hover:opacity-90 disabled:opacity-50"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--accent-primary)',
+                }}
+              >
+                Check
+              </button>
+            )}
           </section>
         </div>
       </div>

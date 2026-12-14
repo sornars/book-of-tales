@@ -33,6 +33,39 @@ export function excludeLocalTalesPlugin(extraExcludedFiles: string[] = []): Plug
   };
 }
 
+const CLOUDFLARE_HEADERS = `/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+/registerSW.js
+  Cache-Control: no-cache, no-store, must-revalidate
+/index.html
+  Cache-Control: no-cache, must-revalidate
+/manifest.webmanifest
+  Cache-Control: no-cache, must-revalidate
+`;
+
+/**
+ * Emits Cloudflare Pages cache headers so Service Worker and HTML shell updates are
+ * discovered promptly without force-closing installed PWAs.
+ */
+export function emitCloudflareHeadersPlugin(): Plugin {
+  let rootDir = process.cwd();
+  let outDir = 'dist';
+
+  return {
+    name: 'emit-cloudflare-headers',
+    apply: 'build',
+    configResolved(config) {
+      rootDir = config.root;
+      outDir = config.build.outDir || 'dist';
+    },
+    closeBundle() {
+      const targetDir = path.resolve(rootDir, outDir);
+      fs.mkdirSync(targetDir, { recursive: true });
+      fs.writeFileSync(path.join(targetDir, '_headers'), CLOUDFLARE_HEADERS, 'utf8');
+    },
+  };
+}
+
 export interface CreateCodexViteConfigOptions {
   manifest: Partial<ManifestOptions>;
   includeAssets?: string[];
@@ -60,6 +93,7 @@ export function createCodexViteConfig(
     '**/tales.json',
     '**/matrices.json',
     '**/CNAME',
+    '**/_headers',
     ...extraExcludedFiles.map((file) => `**/${file}`),
   ];
 
@@ -70,13 +104,15 @@ export function createCodexViteConfig(
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: 'autoUpdate',
+        registerType: 'prompt',
         includeAssets,
         workbox: {
           globIgnores: workboxIgnores,
+          cleanupOutdatedCaches: true,
         },
         manifest,
       }),
+      emitCloudflareHeadersPlugin(),
     ],
   });
 }

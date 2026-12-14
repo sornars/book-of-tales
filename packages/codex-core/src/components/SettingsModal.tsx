@@ -450,6 +450,11 @@ export function SettingsModal({
               <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
                 {UPDATE_STATUS_TEXT[pwaUpdate.status]}
               </p>
+              {pwaUpdate.buildId && (
+                <p className="mt-0.5 font-mono text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                  Build {pwaUpdate.buildId.slice(0, 12)}
+                </p>
+              )}
             </div>
             {pwaUpdate.updateAvailable ? (
               <button
@@ -462,19 +467,35 @@ export function SettingsModal({
                 <span>Refresh</span>
               </button>
             ) : (
-              <button
-                type="button"
-                disabled={pwaUpdate.status === 'checking'}
-                onClick={() => void pwaUpdate.checkForUpdate()}
-                className="shrink-0 rounded-xl border px-3 py-2 text-xs font-bold transition-opacity hover:opacity-90 disabled:opacity-50"
-                style={{
-                  backgroundColor: 'var(--bg-surface)',
-                  borderColor: 'var(--border-subtle)',
-                  color: 'var(--accent-primary)',
-                }}
-              >
-                Check
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={pwaUpdate.status === 'checking'}
+                  onClick={() => void pwaUpdate.checkForUpdate()}
+                  className="shrink-0 rounded-xl border px-3 py-2 text-xs font-bold transition-opacity hover:opacity-90 disabled:opacity-50"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--accent-primary)',
+                  }}
+                >
+                  Check
+                </button>
+                <button
+                  type="button"
+                  disabled={pwaUpdate.status === 'checking'}
+                  onClick={() => void pwaUpdate.forceRefresh()}
+                  title="Clear app shell cache & reload (keeps your loaded codex and bookmarks)"
+                  className="shrink-0 rounded-xl border px-2.5 py-2 text-xs font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  Reload
+                </button>
+              </div>
             )}
           </section>
         </div>

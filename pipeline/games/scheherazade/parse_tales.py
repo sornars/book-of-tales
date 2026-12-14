@@ -873,8 +873,11 @@ def parse_directory(
             "unmatched": patch_summary["unmatched"],
         }
 
-    if matrices_json is not None and matrices_json.is_file():
-        matrices_data = json.loads(matrices_json.read_text(encoding="utf-8"))
+    effective_matrices = (
+        matrices_json if matrices_json is not None else (out_tales.parent / "matrices.json")
+    )
+    if effective_matrices.is_file():
+        matrices_data = json.loads(effective_matrices.read_text(encoding="utf-8"))
         dataset["extras"] = {
             "encounterTables": matrices_data.get("encounterTables", {}),
             "reactionMatrices": matrices_data.get("reactionMatrices", {}),
@@ -908,7 +911,7 @@ def main() -> None:
         "--matrices-json",
         type=Path,
         default=None,
-        help="Optional matrices.json whose encounterTables/reactionMatrices attach to dataset.extras.",
+        help="Optional matrices.json whose encounterTables/reactionMatrices attach to dataset.extras (defaults to <out-tales dir>/matrices.json if present).",
     )
     parser.add_argument(
         "--patches-file",

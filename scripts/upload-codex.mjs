@@ -15,6 +15,7 @@ const AVAILABLE_GAMES = {
     slug: 'scheherazade',
     defaultGameId: 'arabian',
     talesPath: 'apps/scheherazade/public/tales.json',
+    requireExtrasKeys: ['encounterTables', 'reactionMatrices'],
   },
 };
 
@@ -171,12 +172,43 @@ function main() {
         throw new Error(`Invalid codex dataset in ${cfg.talesPath}: entries cannot be empty.`);
       }
 
+      const extras =
+        parsed.extras && typeof parsed.extras === 'object' && !Array.isArray(parsed.extras)
+          ? parsed.extras
+          : null;
+
+      if (Array.isArray(cfg.requireExtrasKeys)) {
+        for (const reqKey of cfg.requireExtrasKeys) {
+          const val = extras ? extras[reqKey] : null;
+          if (!val || typeof val !== 'object' || Array.isArray(val) || Object.keys(val).length === 0) {
+            throw new Error(
+              `Invalid codex dataset in ${cfg.talesPath}: missing or empty extras.${reqKey}. Re-run parse_tales.py with matrices.json attached before uploading.`,
+            );
+          }
+        }
+      }
+
+      const encounterTableCount =
+        extras?.encounterTables &&
+        typeof extras.encounterTables === 'object' &&
+        !Array.isArray(extras.encounterTables)
+          ? Object.keys(extras.encounterTables).length
+          : undefined;
+      const reactionMatrixCount =
+        extras?.reactionMatrices &&
+        typeof extras.reactionMatrices === 'object' &&
+        !Array.isArray(extras.reactionMatrices)
+          ? Object.keys(extras.reactionMatrices).length
+          : undefined;
+
       const rawMeta = parsed.meta && typeof parsed.meta === 'object' ? parsed.meta : {};
       const uploadedAt = new Date().toISOString();
       const metaPayload = {
         gameId: typeof rawMeta.gameId === 'string' && rawMeta.gameId ? rawMeta.gameId : cfg.defaultGameId,
         sha256,
         entryCount,
+        ...(encounterTableCount !== undefined ? { encounterTableCount } : {}),
+        ...(reactionMatrixCount !== undefined ? { reactionMatrixCount } : {}),
         generatedAt:
           typeof rawMeta.generatedAt === 'string' && rawMeta.generatedAt
             ? rawMeta.generatedAt
@@ -190,8 +222,13 @@ function main() {
       const tempMetaPath = path.join(tempDir, `${cfg.slug}.meta.json`);
       fs.writeFileSync(tempMetaPath, `${JSON.stringify(metaPayload, null, 2)}\n`, 'utf8');
 
+      const extrasSummary =
+        encounterTableCount !== undefined || reactionMatrixCount !== undefined
+          ? `, tables=${encounterTableCount ?? 0}, matrices=${reactionMatrixCount ?? 0}`
+          : '';
+
       console.log(
-        `[${cfg.slug}] ${entryCount} entries, ${rawBuffer.byteLength} bytes, sha256=${sha256.slice(0, 12)}...`,
+        `[${cfg.slug}] ${entryCount} entries${extrasSummary}, ${rawBuffer.byteLength} bytes, sha256=${sha256.slice(0, 12)}...`,
       );
 
       if (dryRun) {

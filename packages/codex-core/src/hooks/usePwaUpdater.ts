@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+declare const __APP_BUILD_ID__: string | undefined;
+
+const CURRENT_BUILD_ID =
+  typeof __APP_BUILD_ID__ === 'string' ? __APP_BUILD_ID__.trim() : '';
+const IS_PROD_BUILD = Boolean(
+  (import.meta as ImportMeta & { env?: { PROD?: boolean } }).env?.PROD,
+);
+
 export type PwaUpdateStatus =
   | 'idle'
   | 'checking'
@@ -10,11 +18,13 @@ export type PwaUpdateStatus =
 
 export interface PwaUpdaterState {
   supported: boolean;
+  buildId: string;
   updateAvailable: boolean;
   dismissed: boolean;
   status: PwaUpdateStatus;
   checkForUpdate: () => Promise<void>;
   applyUpdate: () => void;
+  forceRefresh: () => Promise<void>;
   dismissBanner: () => void;
 }
 
@@ -45,6 +55,84 @@ export function hasWaitingUpdate(
   hasController: boolean,
 ): boolean {
   return Boolean(hasController && registration?.waiting);
+}
+
+/**
+ * Returns true when both build IDs are non-empty and differ from each other.
+ */
+export function isBuildVersionNewer(
+  remoteBuildId: string | null | undefined,
+  currentBuildId: string | null | undefined,
+): boolean {
+  const remote = typeof remoteBuildId === 'string' ? remoteBuildId.trim() : '';
+  const current = typeof currentBuildId === 'string' ? currentBuildId.trim() : '';
+  return Boolean(remote && current && remote !== current);
+}
+
+/**
+ * Fetches the non-precached version.json from the origin to detect newer deployed builds.
+ */
+export async function fetchRemoteBuildId(
+  fetchFn: typeof fetch = fetch,
+): Promise<string | null> {
+  try {
+    const res = await fetchFn(`./version.json?t=${Date.now()}`, {
+      cache: 'no-store',
+    });
+    if (!res.ok) {
+      return null;
+    }
+    const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
+    if (!contentType.includes('application/json')) {
+      return null;
+    }
+    const parsed: unknown = await res.json();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return null;
+    }
+    const rawId = (parsed as Record<string, unknown>).buildId;
+    if (typeof rawId !== 'string') {
+      return null;
+    }
+    const trimmed = rawId.trim();
+    return trimmed || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Unregisters active Service Workers and clears Cache Storage without touching IndexedDB or localStorage.
+ */
+export async function resetServiceWorkerAndCaches(): Promise<void> {
+  try {
+    if (
+      typeof navigator !== 'undefined' &&
+      'serviceWorker' in navigator &&
+      typeof navigator.serviceWorker.getRegistrations === 'function'
+    ) {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(
+        registrations.map((reg) => reg.unregister().catch(() => false)),
+      );
+    }
+  } catch {
+    // Ignore Service Worker unregistration failures
+  }
+
+  try {
+    if (
+      typeof window !== 'undefined' &&
+      'caches' in window &&
+      window.caches &&
+      typeof window.caches.keys === 'function'
+    ) {
+      const keys = await window.caches.keys();
+      await Promise.all(keys.map((key) => window.caches.delete(key).catch(() => false)));
+    }
+  } catch {
+    // Ignore Cache Storage deletion failures
+  }
 }
 
 function waitForWorkerSettled(worker: ServiceWorker): Promise<void> {
@@ -160,13 +248,33 @@ export function usePwaUpdater(): PwaUpdaterState {
 
     const discoverRegistration = async () => {
       try {
-        const reg = await navigator.serviceWorker.getRegistration();
+        const reg = IS_PROD_BUILD
+          ? await navigator.serviceWorker.register('./sw.js', {
+              scope: './',
+              updateViaCache: 'none',
+            })
+          : await navigator.serviceWorker.getRegistration();
         if (!cancelled && reg) {
           attachRegistration(reg);
         }
       } catch {
-        // Ignore discovery errors when service worker is unavailable
+        // Ignore discovery/registration errors when service worker is unavailable
       }
+    };
+
+    const checkRemoteVersion = async () => {
+      if (cancelled || !CURRENT_BUILD_ID) {
+        return false;
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return false;
+      }
+      const remoteId = await fetchRemoteBuildId();
+      if (!cancelled && isBuildVersionNewer(remoteId, CURRENT_BUILD_ID)) {
+        markUpdateAvailable();
+        return true;
+      }
+      return false;
     };
 
     const runBackgroundCheck = async () => {
@@ -179,13 +287,18 @@ export function usePwaUpdater(): PwaUpdaterState {
       const reg =
         registrationRef.current ??
         (await navigator.serviceWorker.getRegistration().catch(() => undefined));
-      if (cancelled || !reg) {
+      if (cancelled) {
         return;
       }
-      attachRegistration(reg);
+      if (reg) {
+        attachRegistration(reg);
+        if (hasWaitingUpdate(reg, Boolean(navigator.serviceWorker.controller))) {
+          markUpdateAvailable();
+          return;
+        }
+      }
 
-      if (hasWaitingUpdate(reg, Boolean(navigator.serviceWorker.controller))) {
-        markUpdateAvailable();
+      if (!reg && !CURRENT_BUILD_ID) {
         return;
       }
 
@@ -195,13 +308,18 @@ export function usePwaUpdater(): PwaUpdaterState {
       }
       lastCheckedRef.current = now;
 
-      try {
-        await reg.update();
-        if (!cancelled && hasWaitingUpdate(reg, Boolean(navigator.serviceWorker.controller))) {
-          markUpdateAvailable();
-        }
-      } catch {
-        // Ignore transient offline/network update failures in background
+      const [, remoteUpdated] = await Promise.all([
+        reg ? reg.update().catch(() => undefined) : Promise.resolve(),
+        checkRemoteVersion(),
+      ]);
+
+      if (
+        !cancelled &&
+        !remoteUpdated &&
+        reg &&
+        hasWaitingUpdate(reg, Boolean(navigator.serviceWorker.controller))
+      ) {
+        markUpdateAvailable();
       }
     };
 
@@ -226,7 +344,12 @@ export function usePwaUpdater(): PwaUpdaterState {
       }
     };
 
-    void discoverRegistration();
+    if (document.readyState === 'complete') {
+      void discoverRegistration();
+    } else {
+      window.addEventListener('load', onLoad);
+    }
+    void checkRemoteVersion();
     void navigator.serviceWorker.ready
       .then((reg) => {
         if (!cancelled) {
@@ -239,7 +362,6 @@ export function usePwaUpdater(): PwaUpdaterState {
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('focus', onFocusOrOnline);
     window.addEventListener('online', onFocusOrOnline);
-    window.addEventListener('load', onLoad);
     const intervalId = window.setInterval(() => {
       void runBackgroundCheck();
     }, BACKGROUND_CHECK_INTERVAL_MS);
@@ -276,25 +398,35 @@ export function usePwaUpdater(): PwaUpdaterState {
       const reg =
         registrationRef.current ??
         (await navigator.serviceWorker.getRegistration().catch(() => undefined));
-      if (!reg) {
+
+      if (reg) {
+        attachRegistration(reg);
+        if (hasWaitingUpdate(reg, Boolean(navigator.serviceWorker.controller))) {
+          markUpdateAvailable();
+          return;
+        }
+      }
+
+      const [, remoteId] = await Promise.all([
+        reg
+          ? reg.update().then(async () => {
+              if (reg.installing) {
+                await waitForWorkerSettled(reg.installing);
+              }
+            })
+          : Promise.resolve(),
+        CURRENT_BUILD_ID ? fetchRemoteBuildId() : Promise.resolve(null),
+      ]);
+
+      const remoteNewer = isBuildVersionNewer(remoteId, CURRENT_BUILD_ID);
+
+      if (
+        hasWaitingUpdate(reg, Boolean(navigator.serviceWorker.controller)) ||
+        remoteNewer
+      ) {
+        markUpdateAvailable();
+      } else if (!reg && !CURRENT_BUILD_ID) {
         setStatus('unsupported');
-        return;
-      }
-
-      attachRegistration(reg);
-      if (hasWaitingUpdate(reg, Boolean(navigator.serviceWorker.controller))) {
-        markUpdateAvailable();
-        return;
-      }
-
-      await reg.update();
-
-      if (reg.installing) {
-        await waitForWorkerSettled(reg.installing);
-      }
-
-      if (hasWaitingUpdate(reg, Boolean(navigator.serviceWorker.controller))) {
-        markUpdateAvailable();
       } else {
         setStatus('up-to-date');
       }
@@ -315,7 +447,9 @@ export function usePwaUpdater(): PwaUpdaterState {
       fallbackTimerRef.current = window.setTimeout(() => {
         if (!reloadedRef.current) {
           reloadedRef.current = true;
-          window.location.reload();
+          void resetServiceWorkerAndCaches().finally(() => {
+            window.location.reload();
+          });
         }
       }, RELOAD_FALLBACK_MS);
       return;
@@ -323,9 +457,19 @@ export function usePwaUpdater(): PwaUpdaterState {
 
     if (typeof window !== 'undefined' && !reloadedRef.current) {
       reloadedRef.current = true;
-      window.location.reload();
+      void resetServiceWorkerAndCaches().finally(() => {
+        window.location.reload();
+      });
     }
   }, [supported]);
+
+  const forceRefresh = useCallback(async () => {
+    setStatus('checking');
+    await resetServiceWorkerAndCaches();
+    if (typeof window !== 'undefined') {
+      window.location.reload();
+    }
+  }, []);
 
   const dismissBanner = useCallback(() => {
     setDismissed(true);
@@ -333,11 +477,13 @@ export function usePwaUpdater(): PwaUpdaterState {
 
   return {
     supported,
+    buildId: CURRENT_BUILD_ID,
     updateAvailable,
     dismissed,
     status,
     checkForUpdate,
     applyUpdate,
+    forceRefresh,
     dismissBanner,
   };
 }

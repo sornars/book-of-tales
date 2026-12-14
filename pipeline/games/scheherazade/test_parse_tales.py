@@ -220,6 +220,64 @@ class ScheherazadeParseTalesTests(unittest.TestCase):
         self.assertEqual(dataset["entries"]["174"]["page"], 0)
         self.assertEqual(dataset["entries"]["2600"]["rewards"], ["D3", "S2"])
 
+    def test_parse_directory_auto_attaches_adjacent_matrices_json(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ocr_dir = root / "ocr"
+            ocr_dir.mkdir()
+            (ocr_dir / "entry_0174.json").write_text(
+                json.dumps(
+                    {
+                        "entryId": "174",
+                        "bookPage": 0,
+                        "text": "You arrive at the city gates. Go to 2600.",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (ocr_dir / "entry_2600.json").write_text(
+                json.dumps(
+                    {
+                        "entryId": "2600",
+                        "bookPage": 0,
+                        "text": "You rest by the fountain. [S1]",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            out_tales = root / "tales.json"
+            out_report = root / "parse_report.json"
+            (root / "matrices.json").write_text(
+                json.dumps(
+                    {
+                        "encounterTables": {
+                            "1": {
+                                "id": "1",
+                                "kind": "encounter",
+                                "rows": [{"roll": 1, "label": "Merchant", "matrix": "A"}],
+                            }
+                        },
+                        "reactionMatrices": {
+                            "A": {
+                                "id": "A",
+                                "actions": ["Talk"],
+                                "rows": [{"label": "Merchant", "cells": [2600]}],
+                            }
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            report = parse_directory(ocr_dir, out_tales, out_report)
+            dataset = json.loads(out_tales.read_text(encoding="utf-8"))
+
+        self.assertEqual(report["encounterTableCount"], 1)
+        self.assertEqual(report["reactionMatrixCount"], 1)
+        self.assertIn("extras", dataset)
+        self.assertIn("1", dataset["extras"]["encounterTables"])
+        self.assertIn("A", dataset["extras"]["reactionMatrices"])
+
     def test_parses_zman_2009_uppercase_outcomes_mandatory_and_rewards(self) -> None:
         pages = [
             {

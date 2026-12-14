@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
@@ -33,12 +34,16 @@ export function excludeLocalTalesPlugin(extraExcludedFiles: string[] = []): Plug
   };
 }
 
-const CLOUDFLARE_HEADERS = `/sw.js
+const CLOUDFLARE_HEADERS = `/
+  Cache-Control: no-cache, must-revalidate
+/index.html
+  Cache-Control: no-cache, must-revalidate
+/sw.js
   Cache-Control: no-cache, no-store, must-revalidate
 /registerSW.js
   Cache-Control: no-cache, no-store, must-revalidate
-/index.html
-  Cache-Control: no-cache, must-revalidate
+/version.json
+  Cache-Control: no-cache, no-store, must-revalidate
 /manifest.webmanifest
   Cache-Control: no-cache, must-revalidate
 /api/*
@@ -46,10 +51,10 @@ const CLOUDFLARE_HEADERS = `/sw.js
 `;
 
 /**
- * Emits Cloudflare Pages cache headers so Service Worker and HTML shell updates are
- * discovered promptly without force-closing installed PWAs.
+ * Emits Cloudflare Pages cache headers and a non-precached version.json manifest so
+ * Service Worker and HTML shell updates are discovered promptly without reinstalling PWAs.
  */
-export function emitCloudflareHeadersPlugin(): Plugin {
+export function emitCloudflareHeadersPlugin(buildId: string): Plugin {
   let rootDir = process.cwd();
   let outDir = 'dist';
 
@@ -64,6 +69,11 @@ export function emitCloudflareHeadersPlugin(): Plugin {
       const targetDir = path.resolve(rootDir, outDir);
       fs.mkdirSync(targetDir, { recursive: true });
       fs.writeFileSync(path.join(targetDir, '_headers'), CLOUDFLARE_HEADERS, 'utf8');
+      fs.writeFileSync(
+        path.join(targetDir, 'version.json'),
+        `${JSON.stringify({ buildId, builtAt: new Date().toISOString() }, null, 2)}\n`,
+        'utf8',
+      );
     },
   };
 }
@@ -94,28 +104,40 @@ export function createCodexViteConfig(
   const workboxIgnores = [
     '**/tales.json',
     '**/matrices.json',
+    '**/version.json',
     '**/CNAME',
     '**/_headers',
     ...extraExcludedFiles.map((file) => `**/${file}`),
   ];
 
+  const rawSha = (process.env.GITHUB_SHA ?? '').trim().slice(0, 7);
+  const stamp = new Date().toISOString().replace(/[-:.TZ]/g, '').slice(0, 14);
+  const buildId = rawSha
+    ? `${rawSha}-${stamp}`
+    : `${stamp}-${crypto.randomBytes(3).toString('hex')}`;
+
   return defineConfig({
     base,
+    define: {
+      __APP_BUILD_ID__: JSON.stringify(buildId),
+    },
     plugins: [
       excludeLocalTalesPlugin(extraExcludedFiles),
       react(),
       tailwindcss(),
       VitePWA({
         registerType: 'prompt',
+        injectRegister: false,
         includeAssets,
         workbox: {
           globIgnores: workboxIgnores,
+          clientsClaim: true,
           cleanupOutdatedCaches: true,
-          navigateFallbackDenylist: [/^\/api\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/version\.json/],
         },
         manifest,
       }),
-      emitCloudflareHeadersPlugin(),
+      emitCloudflareHeadersPlugin(buildId),
     ],
   });
 }

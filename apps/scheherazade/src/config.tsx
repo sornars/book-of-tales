@@ -1,9 +1,8 @@
+import { Compass } from 'lucide-react';
 import type { GameConfig } from '@book-of-tales/core';
-import {
-  ArabianAssistProvider,
-  ArabianContextBar,
-  ArabianOutcomeAssist,
-} from './assist/ArabianAssist';
+import { ArabianOutcomeAssist, ArabianContextBar, ArabianAssistProvider } from './assist/ArabianAssist';
+import { EncounterMatrixModal } from './assist/EncounterMatrixModal';
+import { ArabianHomeView } from './components/ArabianHomeView';
 import { ArabianRewardPill } from './components/ArabianRewardPill';
 import {
   ArabesqueCornerFiligree,
@@ -17,7 +16,7 @@ export const scheherazadeConfig: GameConfig = {
   allowMissingGameId: false,
   appTitle: 'Scheherazade',
   appSubtitle: 'Book of Tales Companion',
-  defaultEntryId: '1',
+  defaultEntryId: '',
   storagePrefix: 'sch-',
   dbName: 'scheherazade-codex',
   defaultDatasetTitle: 'Tales of the Arabian Nights — Book of Tales',
@@ -37,7 +36,7 @@ export const scheherazadeConfig: GameConfig = {
   autoJumpSettingLabel: 'Auto-jump on unique prefix',
   autoJumpSettingDescription:
     'Jump immediately when typed digits uniquely match one paragraph (174–2600).',
-  quickJumpIds: ['1'],
+  quickJumpIds: [],
   lookupPlaceholder: 'Paragraph # (174–2600)',
   pageLabelPrefix: 'Book p.',
   bookmarkNotePlaceholder: 'Story, quest, or encounter note...',
@@ -49,6 +48,7 @@ export const scheherazadeConfig: GameConfig = {
       <code>tales.json</code> in Settings to unlock all paragraphs (174–2600).
     </>
   ),
+  renderHomeView: (props) => <ArabianHomeView {...props} />,
   renderRewardItem: (reward, context) => (
     <ArabianRewardPill reward={reward} context={context} />
   ),
@@ -56,6 +56,15 @@ export const scheherazadeConfig: GameConfig = {
     CornerFiligree: ArabesqueCornerFiligree,
     SectionDivider: ArabesqueSectionDivider,
   },
+  extraHeaderTools: [
+    {
+      id: 'encounter-matrix',
+      label: 'Encounters & Matrices',
+      ariaLabel: 'Open Encounter Tables and Reaction Matrices',
+      icon: Compass,
+      render: (props) => <EncounterMatrixModal {...props} />,
+    },
+  ],
   tableAssist: {
     settingLabel: 'Destiny Die & Outcome Roller',
     settingDescription:

@@ -8,8 +8,8 @@ import {
 import { useCallback, useRef, useState } from 'react';
 import { useCodexConfig } from '../context/CodexConfigContext';
 import type { TaleOutcome } from '../types/tale';
-import { LinkedText } from './LinkedText';
 import { RewardPills } from './RewardPills';
+import { RichParagraphList } from './RichParagraphList';
 
 interface OutcomeAccordionProps {
   entryId: string;
@@ -216,17 +216,14 @@ export function OutcomeAccordion({
                   className="space-y-3 border-t px-4 py-3.5"
                   style={{ borderColor: 'var(--border-subtle)' }}
                 >
-                  <div className={`font-serif-tale space-y-3 leading-relaxed ${proseSizeClass}`}>
-                    {outcome.body.map((paragraph, idx) => (
-                      <p key={idx}>
-                        <LinkedText
-                          text={paragraph}
-                          availableIds={availableIds}
-                          onNavigate={onNavigate}
-                        />
-                      </p>
-                    ))}
-                  </div>
+                  <RichParagraphList
+                    paragraphs={outcome.body}
+                    availableIds={availableIds}
+                    onNavigate={onNavigate}
+                    proseSizeClass={proseSizeClass}
+                    showComputedRewards={skillAssistEnabled}
+                    allowInlineRoll={skillAssistEnabled}
+                  />
 
                   <RewardPills
                     rewards={outcome.rewards}

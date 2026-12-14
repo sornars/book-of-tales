@@ -30,9 +30,9 @@ Roadmap for evolving `Future King` into the **`book-of-tales`** monorepo support
   - 2-column Book of Tales PDF OCR (`pages 16–300`, `book_page_offset=0`), Places of Power (`174`–`182`) chart parser, Z-Man 2009 ALL-CAPS / `(mandatory)` / 2d6 parser, TTS `pglist` tile downloader (`fetch_tts.py`), batched Gemini Vision OCR (`ocr_tts.py`), and unit tests.
 - Add `deploy-scheherazade` job to `.github/workflows/deploy.yml` targeting Cloudflare Pages project `scheherazade` (`scheherazade.sornars.com`).
 
-### [~] Phase 3 — Arabian Nights Encounter Tables & Reaction Matrices *(Data extraction complete; UI next)*
+### [x] Phase 3 — Arabian Nights Encounter Tables & Reaction Matrices *(Completed)*
 - [x] Extract/compile Encounter Tables (`1–121`) & Reaction Matrices (`A`–`O`) locally into `matrices.json` and `tales.json` under `dataset.extras` (zero-OCR PDF extractors `parse_encounters.py` and `parse_matrices.py`, so mobile users still import a single `tales.json` into IndexedDB).
-- [ ] Plug an **Encounter / Matrix** tool into `GameConfig.extraHeaderTools` allowing players to pick Encounter → Table → Matrix Letter + Action → roll Destiny Die (`- / 0 / +`) → jump directly to the resulting paragraph.
+- [x] Plug an **Encounter / Matrix** tool (`EncounterMatrixModal.tsx`) into `GameConfig.extraHeaderTools` allowing players to pick/roll Encounter Table → Matrix Letter + Action → Destiny Die (`- / 0 / +`) → jump directly to the resulting paragraph.
 
 ---
 

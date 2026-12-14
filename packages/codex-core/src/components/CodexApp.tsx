@@ -91,7 +91,7 @@ export function CodexApp({ config }: CodexAppProps) {
   );
   const [historyTrail, setHistoryTrail] = useLocalStorage<string[]>(
     `${storagePrefix}history`,
-    [initialIdRef.current],
+    initialIdRef.current ? [initialIdRef.current] : [],
   );
 
   const [navStack, setNavStack] = useState<string[]>(() => [initialIdRef.current]);
@@ -136,7 +136,21 @@ export function CodexApp({ config }: CodexAppProps) {
     window.history.replaceState(
       { navIndex: 0, entryId: id },
       '',
-      `#${encodeURIComponent(id)}`,
+      id ? `#${encodeURIComponent(id)}` : `${window.location.pathname}${window.location.search}`,
+    );
+  }, []);
+
+  const replaceToHome = useCallback(() => {
+    const currentStack = navStackRef.current;
+    const currentIndex = navIndexRef.current;
+    const nextStack = [...currentStack];
+    nextStack[currentIndex] = '';
+    navStackRef.current = nextStack;
+    setNavStack(nextStack);
+    window.history.replaceState(
+      { navIndex: currentIndex, entryId: '' },
+      '',
+      `${window.location.pathname}${window.location.search}`,
     );
   }, []);
 
@@ -146,12 +160,22 @@ export function CodexApp({ config }: CodexAppProps) {
       if (active) {
         setDataset(loaded);
         setCodexOrigin(origin);
+        const currentId = navStackRef.current[navIndexRef.current] ?? defaultEntryId;
+        if (
+          origin !== 'sample' &&
+          config.renderHomeView &&
+          currentId &&
+          !getTaleEntry(loaded, currentId) &&
+          getTaleEntry(sampleDataset, currentId)
+        ) {
+          replaceToHome();
+        }
       }
     });
     return () => {
       active = false;
     };
-  }, [codexLoadOptions]);
+  }, [codexLoadOptions, config.renderHomeView, defaultEntryId, replaceToHome, sampleDataset]);
 
   useEffect(() => {
     const onPopState = (event: PopStateEvent) => {
@@ -184,7 +208,9 @@ export function CodexApp({ config }: CodexAppProps) {
       window.history.replaceState(
         { navIndex: nextIdx, entryId: nextId },
         '',
-        `#${encodeURIComponent(nextId)}`,
+        nextId
+          ? `#${encodeURIComponent(nextId)}`
+          : `${window.location.pathname}${window.location.search}`,
       );
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
@@ -199,14 +225,34 @@ export function CodexApp({ config }: CodexAppProps) {
   );
 
   const recentIds = useMemo(
-    () => historyTrail.filter((id) => id !== activeId).slice(0, 3),
+    () => historyTrail.filter((id) => Boolean(id) && id !== activeId).slice(0, 3),
     [historyTrail, activeId],
   );
 
   const historyDrawerItems = useMemo(
-    () => historyTrail.map((id) => ({ id })),
+    () => historyTrail.filter((id) => Boolean(id)).map((id) => ({ id })),
     [historyTrail],
   );
+
+  const goHome = useCallback(() => {
+    const currentStack = navStackRef.current;
+    const currentIndex = navIndexRef.current;
+    const currentId = currentStack[currentIndex] ?? defaultEntryId;
+    if (currentId !== '') {
+      const nextStack = [...currentStack.slice(0, currentIndex + 1), ''];
+      const nextIdx = currentIndex + 1;
+      navStackRef.current = nextStack;
+      navIndexRef.current = nextIdx;
+      setNavStack(nextStack);
+      setNavIndex(nextIdx);
+      window.history.pushState(
+        { navIndex: nextIdx, entryId: '' },
+        '',
+        `${window.location.pathname}${window.location.search}`,
+      );
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [defaultEntryId]);
 
   const navigateTo = useCallback(
     (rawId: string) => {
@@ -254,6 +300,7 @@ export function CodexApp({ config }: CodexAppProps) {
   }, []);
 
   const toggleBookmark = useCallback(() => {
+    if (!activeId) return;
     setBookmarks((prev) => toggleBookmarkItem(normalizeBookmarks(prev), activeId));
   }, [activeId, setBookmarks]);
 
@@ -285,10 +332,17 @@ export function CodexApp({ config }: CodexAppProps) {
     [setHistoryTrail],
   );
 
-  const handleCodexImported = useCallback((imported: TalesDataset) => {
-    setDataset(imported);
-    setCodexOrigin('indexeddb');
-  }, []);
+  const handleCodexImported = useCallback(
+    (imported: TalesDataset) => {
+      setDataset(imported);
+      setCodexOrigin('indexeddb');
+      const currentId = navStackRef.current[navIndexRef.current] ?? defaultEntryId;
+      if (config.renderHomeView && currentId && !getTaleEntry(imported, currentId)) {
+        replaceToHome();
+      }
+    },
+    [config.renderHomeView, defaultEntryId, replaceToHome],
+  );
 
   const handleCodexCleared = useCallback(() => {
     loadCodexWithOrigin(codexLoadOptions).then(({ dataset: loaded, origin }) => {
@@ -322,6 +376,7 @@ export function CodexApp({ config }: CodexAppProps) {
         onOpenHistory={() => setDrawerMode('history')}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenCodexManager={() => setCodexModalOpen(true)}
+        onGoHome={config.renderHomeView ? goHome : undefined}
       />
 
       <LookupBar
@@ -346,22 +401,36 @@ export function CodexApp({ config }: CodexAppProps) {
         })}
 
       <main className="mx-auto max-w-3xl px-3 pt-4 sm:px-5 sm:pt-6">
-        <TaleView
-          entry={activeEntry}
-          requestedId={activeId}
-          dataset={dataset}
-          skillAssistEnabled={skillAssistEnabled}
-          availableIds={availableIds}
-          fontScale={fontScale}
-          isBookmarked={hasBookmark(bookmarks, activeId)}
-          bookmarkColor={activeBookmark?.color ?? 'crimson'}
-          canGoBack={navIndex > 0}
-          previousId={previousId}
-          onToggleBookmark={toggleBookmark}
-          onNavigate={navigateTo}
-          onBack={goBack}
-          onOpenCodexManager={() => setCodexModalOpen(true)}
-        />
+        {!activeId && config.renderHomeView ? (
+          config.renderHomeView({
+            dataset,
+            codexOrigin,
+            availableIds,
+            recentIds: historyTrail.filter((id) => Boolean(id) && availableIds.has(id)).slice(0, 6),
+            bookmarks: bookmarks.filter((b) => availableIds.has(b.id)),
+            onNavigate: navigateTo,
+            onOpenCodexManager: () => setCodexModalOpen(true),
+            onOpenTool: (toolId) => setActiveToolId(toolId),
+          })
+        ) : (
+          <TaleView
+            entry={activeEntry}
+            requestedId={activeId}
+            dataset={dataset}
+            skillAssistEnabled={skillAssistEnabled}
+            availableIds={availableIds}
+            fontScale={fontScale}
+            isBookmarked={hasBookmark(bookmarks, activeId)}
+            bookmarkColor={activeBookmark?.color ?? 'crimson'}
+            canGoBack={navIndex > 0}
+            previousId={previousId}
+            onToggleBookmark={toggleBookmark}
+            onNavigate={navigateTo}
+            onBack={goBack}
+            onOpenCodexManager={() => setCodexModalOpen(true)}
+            onGoHome={config.renderHomeView ? goHome : undefined}
+          />
+        )}
       </main>
 
       <SettingsModal

@@ -25,6 +25,10 @@ export function DestinyShifterBar({
     setRolledFace(null);
   }, [activeId]);
 
+  if (!activeId) {
+    return null;
+  }
+
   const minusId = shiftParagraphId(activeId, '-');
   const stayId = shiftParagraphId(activeId, '0');
   const plusId = shiftParagraphId(activeId, '+');

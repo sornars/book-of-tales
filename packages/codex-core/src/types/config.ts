@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from 'react';
-import type { TaleOutcome, TalesDataset } from './tale';
+import type { BookmarkItem, TaleOutcome, TalesDataset } from './tale';
 
 export interface TextSegment {
   type: 'text' | 'ref';
@@ -22,6 +22,17 @@ export interface ExtraHeaderTool {
   ariaLabel?: string;
   icon: ComponentType<{ className?: string }>;
   render: (props: ExtraHeaderToolRenderProps) => ReactNode;
+}
+
+export interface HomeViewRenderProps {
+  dataset: TalesDataset;
+  codexOrigin: 'indexeddb' | 'local-file' | 'sample';
+  availableIds: Set<string>;
+  recentIds: string[];
+  bookmarks: BookmarkItem[];
+  onNavigate: (id: string) => void;
+  onOpenCodexManager: () => void;
+  onOpenTool: (toolId: string) => void;
 }
 
 export interface OutcomeAssistRenderProps {
@@ -88,6 +99,7 @@ export interface GameConfig {
   pageLabelPrefix?: string;
   bookmarkNotePlaceholder?: string;
   sampleNotFoundHelp?: ReactNode;
+  renderHomeView?: (props: HomeViewRenderProps) => ReactNode;
   renderRewardItem?: (reward: string, context: RewardItemRenderContext) => ReactNode;
   extraHeaderTools?: ExtraHeaderTool[];
   tableAssist?: TableAssistConfig;

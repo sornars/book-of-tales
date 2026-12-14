@@ -39,6 +39,7 @@ export type {
   ExtraHeaderTool,
   ExtraHeaderToolRenderProps,
   GameConfig,
+  HomeViewRenderProps,
   OutcomeAssistRenderProps,
   RewardItemRenderContext,
   TableAssistConfig,

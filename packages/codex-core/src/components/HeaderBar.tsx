@@ -16,6 +16,7 @@ interface HeaderBarProps {
   onOpenHistory: () => void;
   onOpenSettings: () => void;
   onOpenCodexManager: () => void;
+  onGoHome?: () => void;
 }
 
 export function HeaderBar({
@@ -31,6 +32,7 @@ export function HeaderBar({
   onOpenHistory,
   onOpenSettings,
   onOpenCodexManager,
+  onGoHome,
 }: HeaderBarProps) {
   const { appTitle, appSubtitle, extraHeaderTools = [] } = useCodexConfig();
 
@@ -51,15 +53,34 @@ export function HeaderBar({
     >
       <div className="mx-auto flex max-w-3xl flex-nowrap items-center justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <h1
-            className="font-display truncate text-[17px] font-bold uppercase tracking-[0.06em] sm:text-lg"
-            style={{
-              color: 'var(--text-leather)',
-              textShadow: '0 1px 0 rgba(0, 0, 0, 0.35)',
-            }}
-          >
-            {appTitle}
-          </h1>
+          {onGoHome ? (
+            <button
+              type="button"
+              onClick={onGoHome}
+              title="Return to Start"
+              className="block max-w-full text-left transition-opacity hover:opacity-85"
+            >
+              <h1
+                className="font-display truncate text-[17px] font-bold uppercase tracking-[0.06em] sm:text-lg"
+                style={{
+                  color: 'var(--text-leather)',
+                  textShadow: '0 1px 0 rgba(0, 0, 0, 0.35)',
+                }}
+              >
+                {appTitle}
+              </h1>
+            </button>
+          ) : (
+            <h1
+              className="font-display truncate text-[17px] font-bold uppercase tracking-[0.06em] sm:text-lg"
+              style={{
+                color: 'var(--text-leather)',
+                textShadow: '0 1px 0 rgba(0, 0, 0, 0.35)',
+              }}
+            >
+              {appTitle}
+            </h1>
+          )}
           <div className="mt-0.5 flex items-center gap-2">
             <button
               type="button"

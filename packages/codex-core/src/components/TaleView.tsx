@@ -6,6 +6,7 @@ import { CornerFiligree as DefaultCornerFiligree, WavyInkDivider } from './Codex
 import { LinkedText } from './LinkedText';
 import { OutcomeAccordion } from './OutcomeAccordion';
 import { RewardPills } from './RewardPills';
+import { RichParagraphList } from './RichParagraphList';
 import { TaleBanner } from './TaleBanner';
 
 interface TaleViewProps {
@@ -23,6 +24,7 @@ interface TaleViewProps {
   onNavigate: (id: string) => void;
   onBack: () => void;
   onOpenCodexManager?: () => void;
+  onGoHome?: () => void;
 }
 
 const PROSE_SCALE_CLASSES: Record<FontScale, string> = {
@@ -30,10 +32,6 @@ const PROSE_SCALE_CLASSES: Record<FontScale, string> = {
   md: 'text-lg sm:text-[19px]',
   lg: 'text-xl sm:text-[21px]',
 };
-
-function startsWithLetter(text: string): boolean {
-  return /^["'“‘(\[]?[A-Za-z]/.test(text.trim());
-}
 
 export function TaleView({
   entry,
@@ -50,6 +48,7 @@ export function TaleView({
   onNavigate,
   onBack,
   onOpenCodexManager,
+  onGoHome,
 }: TaleViewProps) {
   const {
     defaultEntryId,
@@ -141,14 +140,25 @@ export function TaleView({
               <span>Go Back</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => onNavigate(defaultEntryId)}
-            className="rounded-xl px-4 py-2 text-sm font-semibold text-white"
-            style={{ backgroundColor: 'var(--accent-primary)' }}
-          >
-            Jump to {formatEntryLabel(defaultEntryId)}
-          </button>
+          {onGoHome ? (
+            <button
+              type="button"
+              onClick={onGoHome}
+              className="rounded-xl px-4 py-2 text-sm font-semibold text-white"
+              style={{ backgroundColor: 'var(--accent-primary)' }}
+            >
+              Return to Start
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onNavigate(defaultEntryId)}
+              className="rounded-xl px-4 py-2 text-sm font-semibold text-white"
+              style={{ backgroundColor: 'var(--accent-primary)' }}
+            >
+              Jump to {formatEntryLabel(defaultEntryId)}
+            </button>
+          )}
           {dataset.meta.source === 'sample' && onOpenCodexManager && (
             <button
               type="button"
@@ -233,21 +243,16 @@ export function TaleView({
           </aside>
         )}
 
-        <div className={`font-serif-tale mt-4 space-y-4 leading-relaxed ${proseSizeClass}`}>
-          {entry.paragraphs.map((paragraph, index) => (
-            <p
-              key={index}
-              className={
-                index === 0 && startsWithLetter(paragraph) ? 'codex-dropcap' : undefined
-              }
-            >
-              <LinkedText
-                text={paragraph}
-                availableIds={availableIds}
-                onNavigate={onNavigate}
-              />
-            </p>
-          ))}
+        <div className="mt-4">
+          <RichParagraphList
+            paragraphs={entry.paragraphs}
+            availableIds={availableIds}
+            onNavigate={onNavigate}
+            proseSizeClass={proseSizeClass}
+            showComputedRewards={skillAssistEnabled}
+            allowInlineRoll={skillAssistEnabled}
+            enableDropCap
+          />
         </div>
 
         {entry.rewards && entry.rewards.length > 0 && (

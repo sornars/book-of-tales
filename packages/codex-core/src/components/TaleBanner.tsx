@@ -53,12 +53,14 @@ export function TaleBanner({
           </h2>
         )}
 
-        <p
-          className="mt-0.5 text-xs font-medium"
-          style={{ color: 'var(--text-muted)' }}
-        >
-          {pageLabelPrefix} {entry.page}
-        </p>
+        {entry.page > 0 && (
+          <p
+            className="mt-0.5 text-xs font-medium"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            {pageLabelPrefix} {entry.page}
+          </p>
+        )}
       </div>
 
       <div className="-mt-3 flex w-8 shrink-0 justify-end sm:-mt-4">

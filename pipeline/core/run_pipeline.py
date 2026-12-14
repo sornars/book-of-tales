@@ -15,9 +15,11 @@ if str(REPO_ROOT) not in sys.path:
 from pipeline.core.extract_pages import extract_pages, find_default_pdf
 from pipeline.core.ocr_runner import ocr_pages
 from pipeline.games.arthurian.profile import PROFILE as ARTHURIAN_PROFILE
+from pipeline.games.scheherazade.profile import PROFILE as SCHEHERAZADE_PROFILE
 
 GAME_PROFILES = {
     "arthurian": ARTHURIAN_PROFILE,
+    "scheherazade": SCHEHERAZADE_PROFILE,
 }
 
 
@@ -36,7 +38,7 @@ def main() -> None:
     parser.add_argument("--ocr-dir", type=Path, default=None)
     parser.add_argument("--out-tales", type=Path, default=None)
     parser.add_argument("--out-report", type=Path, default=None)
-    parser.add_argument("--start", type=int, default=2, help="Start PDF page (default 2 = book p. 1).")
+    parser.add_argument("--start", type=int, default=None, help="Start PDF page (defaults to game profile's default_start_page).")
     parser.add_argument("--end", type=int, default=None, help="End PDF page.")
     parser.add_argument(
         "--backend",
@@ -58,6 +60,7 @@ def main() -> None:
     out_tales = args.out_tales or profile.default_out_tales
     out_report = args.out_report or (data_dir / "parse_report.json")
     num_columns = args.columns or profile.num_columns
+    start_page = args.start if args.start is not None else profile.default_start_page
 
     summary: dict = {"game": profile.game_id}
 
@@ -66,16 +69,17 @@ def main() -> None:
         summary["extract"] = extract_pages(
             pdf_path=pdf_path,
             out_dir=pages_dir,
-            start=args.start,
+            start=start_page,
             end=args.end,
             force=args.force,
+            book_page_offset=profile.book_page_offset,
         )
 
     if not args.skip_ocr:
         summary["ocr"] = ocr_pages(
             pages_dir=pages_dir,
             out_dir=ocr_dir,
-            start=args.start,
+            start=start_page,
             end=args.end,
             backend=args.backend,
             model_name=args.model,
@@ -83,6 +87,7 @@ def main() -> None:
             force=args.force,
             workers=args.workers,
             prompt=profile.gemini_prompt,
+            book_page_offset=profile.book_page_offset,
         )
 
     summary["parse"] = profile.parse_directory(

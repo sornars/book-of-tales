@@ -186,7 +186,7 @@ export function DrawerPanel({
                           >
                             {formatEntryLabel(item.id)}
                           </span>
-                          {entry && (
+                          {entry && entry.page > 0 && (
                             <span
                               className="text-xs"
                               style={{ color: 'var(--text-muted)' }}

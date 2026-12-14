@@ -35,6 +35,7 @@ def extract_pages(
     start: int = 1,
     end: int | None = None,
     force: bool = False,
+    book_page_offset: int = -1,
 ) -> dict:
     """Extract embedded page images (1-indexed PDF pages) and write manifest.json."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -85,7 +86,8 @@ def extract_pages(
         else:
             skipped_count += 1
 
-        book_page = None if pdf_page_num == 1 else pdf_page_num - 1
+        computed = pdf_page_num + book_page_offset
+        book_page = computed if computed > 0 else None
         existing_pages[pdf_page_num] = {
             "pdfPage": pdf_page_num,
             "bookPage": book_page,
@@ -132,6 +134,12 @@ def main() -> None:
     parser.add_argument("--start", type=int, default=1, help="1-indexed start PDF page.")
     parser.add_argument("--end", type=int, default=None, help="1-indexed end PDF page.")
     parser.add_argument(
+        "--book-page-offset",
+        type=int,
+        default=-1,
+        help="Offset added to 1-indexed PDF page number to compute printed bookPage (default: -1).",
+    )
+    parser.add_argument(
         "--force",
         action="store_true",
         help="Overwrite existing extracted page files.",
@@ -145,6 +153,7 @@ def main() -> None:
         start=args.start,
         end=args.end,
         force=args.force,
+        book_page_offset=args.book_page_offset,
     )
     print(json.dumps(summary, indent=2))
 

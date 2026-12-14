@@ -111,10 +111,19 @@ export function SettingsModal({
     autoJumpSettingLabel = 'Auto-jump on exact match',
     autoJumpSettingDescription = 'Jump immediately when typed digits uniquely match an entry.',
     tableAssist,
+    themeLabels,
   } = useCodexConfig();
   useModalBehavior(open, onClose);
 
   if (!open) return null;
+
+  const parchmentLabel = themeLabels?.parchment ?? 'Parchment';
+  const candlelightLabel = themeLabels?.candlelight ?? 'Candlelight';
+  const themeButtonLabels: Record<ThemeMode, string> = {
+    system: 'System',
+    parchment: parchmentLabel,
+    candlelight: candlelightLabel,
+  };
 
   const codexLabel =
     codexOrigin === 'indexeddb'
@@ -172,12 +181,15 @@ export function SettingsModal({
               </span>
               {theme === 'system' && (
                 <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                  Using {resolvedTheme === 'candlelight' ? 'Candlelight (Dark)' : 'Parchment (Light)'}
+                  Using{' '}
+                  {resolvedTheme === 'candlelight'
+                    ? `${candlelightLabel} (Dark)`
+                    : `${parchmentLabel} (Light)`}
                 </span>
               )}
             </div>
             <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Theme selection">
-              {THEME_OPTIONS.map(({ id, label, Icon }) => {
+              {THEME_OPTIONS.map(({ id, Icon }) => {
                 const active = theme === id;
                 return (
                   <button
@@ -193,7 +205,7 @@ export function SettingsModal({
                     }}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
-                    <span>{label}</span>
+                    <span>{themeButtonLabels[id]}</span>
                   </button>
                 );
               })}

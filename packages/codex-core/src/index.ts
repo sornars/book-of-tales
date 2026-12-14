@@ -35,10 +35,12 @@ export {
 export type {
   AutoJumpMode,
   CodexOrnamentsConfig,
+  ContextBarRenderProps,
   ExtraHeaderTool,
   ExtraHeaderToolRenderProps,
   GameConfig,
   OutcomeAssistRenderProps,
+  RewardItemRenderContext,
   TableAssistConfig,
   TextSegment,
 } from './types/config';

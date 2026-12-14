@@ -30,10 +30,23 @@ export interface OutcomeAssistRenderProps {
   onRevealOutcome: (outcomeId: string | null) => void;
 }
 
+export interface ContextBarRenderProps {
+  dataset: TalesDataset;
+  activeId: string;
+  availableIds: Set<string>;
+  onNavigate: (id: string) => void;
+}
+
+export interface RewardItemRenderContext {
+  availableIds: Set<string>;
+  onNavigate: (id: string) => void;
+  showComputed: boolean;
+}
+
 export interface TableAssistConfig {
   settingLabel: string;
   settingDescription: string;
-  renderContextBar?: () => ReactNode;
+  renderContextBar?: (props: ContextBarRenderProps) => ReactNode;
   renderOutcomeAssist?: (props: OutcomeAssistRenderProps) => ReactNode;
   renderOutcomeDifficultyExtra?: (outcome: TaleOutcome) => ReactNode;
   renderRewardExtra?: (reward: string) => ReactNode;
@@ -59,6 +72,10 @@ export interface GameConfig {
     parchment: string;
     candlelight: string;
   };
+  themeLabels?: {
+    parchment: string;
+    candlelight: string;
+  };
   normalizeEntryId: (input: string) => string;
   formatEntryLabel: (id: string) => string;
   tokenizeRefs: (text: string) => TextSegment[];
@@ -71,6 +88,7 @@ export interface GameConfig {
   pageLabelPrefix?: string;
   bookmarkNotePlaceholder?: string;
   sampleNotFoundHelp?: ReactNode;
+  renderRewardItem?: (reward: string, context: RewardItemRenderContext) => ReactNode;
   extraHeaderTools?: ExtraHeaderTool[];
   tableAssist?: TableAssistConfig;
   ornaments?: CodexOrnamentsConfig;

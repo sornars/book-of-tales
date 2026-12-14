@@ -337,7 +337,13 @@ export function CodexApp({ config }: CodexAppProps) {
         onNavigate={navigateTo}
       />
 
-      {skillAssistEnabled && tableAssist?.renderContextBar?.()}
+      {skillAssistEnabled &&
+        tableAssist?.renderContextBar?.({
+          dataset,
+          activeId,
+          availableIds,
+          onNavigate: navigateTo,
+        })}
 
       <main className="mx-auto max-w-3xl px-3 pt-4 sm:px-5 sm:pt-6">
         <TaleView

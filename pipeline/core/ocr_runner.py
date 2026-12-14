@@ -546,7 +546,15 @@ def ocr_with_gemini(
                     contents=[prompt, img],
                     config=configs[config_idx],
                 )
-                return (response.text or "").strip()
+                text = (response.text or "").strip()
+                if not text:
+                    cand = response.candidates[0] if getattr(response, "candidates", None) else None
+                    finish_reason = getattr(cand, "finish_reason", None)
+                    prompt_feedback = getattr(response, "prompt_feedback", None)
+                    raise RuntimeError(
+                        f"Gemini returned empty OCR text (finish_reason={finish_reason}, prompt_feedback={prompt_feedback})"
+                    )
+                return text
             except Exception as exc:
                 msg = str(exc).lower()
                 if (
@@ -616,8 +624,10 @@ def _process_single_page(
     rapid_engine: object | None,
     gemini_client: object | None = None,
     prompt: str = DEFAULT_GEMINI_PROMPT,
+    book_page_offset: int = -1,
 ) -> int:
-    book_page = None if pdf_page == 1 else pdf_page - 1
+    computed = pdf_page + book_page_offset
+    book_page = computed if computed > 0 else None
 
     if backend == "gemini":
         text = ocr_with_gemini(
@@ -672,6 +682,7 @@ def ocr_pages(
     save_debug_crops: bool = False,
     workers: int = 4,
     prompt: str = DEFAULT_GEMINI_PROMPT,
+    book_page_offset: int = -1,
 ) -> dict:
     """Process extracted page images into per-page OCR JSON files."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -742,6 +753,7 @@ def ocr_pages(
                     rapid_engine,
                     gemini_client,
                     prompt,
+                    book_page_offset,
                 )
                 processed += 1
                 print(
@@ -777,6 +789,7 @@ def ocr_pages(
                     rapid_engine,
                     gemini_client,
                     prompt,
+                    book_page_offset,
                 ): pdf_page
                 for img_path, pdf_page, out_file in jobs
             }
@@ -839,6 +852,12 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=4, help="Concurrent page workers.")
     parser.add_argument("--force", action="store_true", help="Re-OCR already completed pages.")
     parser.add_argument(
+        "--book-page-offset",
+        type=int,
+        default=-1,
+        help="Offset added to 1-indexed PDF page number to compute printed bookPage (default: -1).",
+    )
+    parser.add_argument(
         "--save-debug-crops",
         action="store_true",
         help="Save column crop images under data/ocr/debug_crops/.",
@@ -856,6 +875,7 @@ def main() -> None:
         force=args.force,
         save_debug_crops=args.save_debug_crops,
         workers=args.workers,
+        book_page_offset=args.book_page_offset,
     )
     print(json.dumps(summary, indent=2))
 

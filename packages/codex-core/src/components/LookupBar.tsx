@@ -89,11 +89,25 @@ export function LookupBar({
   }, [dataset, isNumeric, normalizeEntryId, query]);
 
   const nearestMatches = useMemo(() => {
-    if (!isNumeric || query.length !== autoJumpFixedLength || getTaleEntry(dataset, query)) {
+    if (!isNumeric || !query || getTaleEntry(dataset, query)) {
+      return [];
+    }
+    if (autoJumpMode === 'fixed-length' && query.length !== autoJumpFixedLength) {
+      return [];
+    }
+    if (autoJumpMode !== 'fixed-length' && suggestions.length > 0) {
       return [];
     }
     return findNearestEntries(dataset, query, 3, normalizeEntryId);
-  }, [autoJumpFixedLength, dataset, isNumeric, normalizeEntryId, query]);
+  }, [
+    autoJumpFixedLength,
+    autoJumpMode,
+    dataset,
+    isNumeric,
+    normalizeEntryId,
+    query,
+    suggestions.length,
+  ]);
 
   const finishNavigation = (id: string) => {
     pointerDownInsideRef.current = false;
@@ -174,7 +188,12 @@ export function LookupBar({
   const showEmptyQuickPanel = focused && !query.trim();
   const showSuggestions = focused && query.trim().length > 0 && suggestions.length > 0;
   const showNotFoundInline =
-    focused && isNumeric && query.length >= autoJumpFixedLength && suggestions.length === 0;
+    focused &&
+    isNumeric &&
+    suggestions.length === 0 &&
+    (autoJumpMode === 'fixed-length'
+      ? query.length >= autoJumpFixedLength
+      : query.length > 0);
 
   return (
     <div
@@ -395,12 +414,14 @@ export function LookupBar({
                                 </span>
                               )}
                             </div>
-                            <span
-                              className="shrink-0 text-xs"
-                              style={{ color: 'var(--text-muted)' }}
-                            >
-                              p. {entry.page}
-                            </span>
+                            {entry.page > 0 && (
+                              <span
+                                className="shrink-0 text-xs"
+                                style={{ color: 'var(--text-muted)' }}
+                              >
+                                p. {entry.page}
+                              </span>
+                            )}
                           </button>
                         </li>
                       );

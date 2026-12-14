@@ -7,7 +7,7 @@ A monorepo of mobile-first Progressive Web App (PWA) companions for Book of Tale
 | Workspace | Game | Subdomain | Status |
 | :--- | :--- | :--- | :--- |
 | `apps/futureking` | *Tales of the Arthurian Knights* | `https://futureking.sornars.com` | Active |
-| `apps/scheherazade` | *Tales of the Arabian Nights* (Z-Man 2009) | `https://scheherazade.sornars.com` | Planned (Phase 2) |
+| `apps/scheherazade` | *Tales of the Arabian Nights* (Z-Man 2009) | `https://scheherazade.sornars.com` | Active |
 
 ## Features (`@book-of-tales/core` + `apps/futureking`)
 
@@ -29,22 +29,27 @@ npm run dev
 
 ### Workspace Commands
 
-- `npm run dev` — Start the Future King dev server (`apps/futureking`)
+- `npm run dev` / `npm run dev:futureking` — Start the Future King dev server (`apps/futureking`)
+- `npm run dev:scheherazade` — Start the Scheherazade dev server (`apps/scheherazade`)
 - `npm run typecheck` — Typecheck all workspaces (`packages/codex-core`, `apps/*`)
 - `npm test` — Run all Vitest unit tests across workspaces
 - `npm run build` — Typecheck and build all production PWAs (`apps/*/dist`)
 - `npm run preview:futureking` — Preview the Future King production build locally
+- `npm run preview:scheherazade` — Preview the Scheherazade production build locally
 
 ## Generating `tales.json` Locally
 
-Place your scanned Book of Tales PDF inside `data/futureking/` (gitignored). Python dependencies are managed with [`uv`](https://docs.astral.sh/uv/) via [pyproject.toml](pyproject.toml). See [pipeline/README.md](pipeline/README.md) for full details:
+Place your scanned Book of Tales PDF inside `data/futureking/` or `data/scheherazade/` (gitignored). Python dependencies are managed with [`uv`](https://docs.astral.sh/uv/) via [pyproject.toml](pyproject.toml). See [pipeline/README.md](pipeline/README.md) for full details:
 
 ```bash
 # Sync base Python dependencies (plus optional OCR backend: gemini, tesseract, or rapidocr)
 uv sync --extra gemini
 
-# Run extract -> OCR -> parse for Future King
+# Run extract -> OCR -> parse for Future King (Arthurian)
 uv run python pipeline/core/run_pipeline.py --game arthurian --start 2 --end 5 --backend gemini
+
+# Or for Scheherazade (Arabian Nights)
+uv run python pipeline/core/run_pipeline.py --game scheherazade --start 2 --end 6 --backend gemini
 ```
 
 ## Deploying to Cloudflare Pages
@@ -52,19 +57,20 @@ uv run python pipeline/core/run_pipeline.py --game arthurian --start 2 --end 5 -
 Production builds automatically exclude any local `apps/*/public/tales.json` and `matrices.json` from `dist/` and from the PWA service worker precache so copyrighted prose is never published.
 
 1. **GitHub Actions → Cloudflare Pages**:
-   - Pushing to `master` triggers [.github/workflows/deploy.yml](.github/workflows/deploy.yml), which typechecks, tests, builds all apps, verifies `apps/futureking/dist/tales.json` is absent, auto-creates the `futureking` Cloudflare Pages project if needed, and deploys `apps/futureking/dist` via `wrangler pages deploy`.
+   - Pushing to `master` triggers [.github/workflows/deploy.yml](.github/workflows/deploy.yml), which typechecks, tests, builds all apps, verifies `tales.json` / `matrices.json` are absent from `apps/*/dist`, auto-creates the `futureking` and `scheherazade` Cloudflare Pages projects if needed, and deploys `apps/futureking/dist` and `apps/scheherazade/dist` via `wrangler pages deploy`.
    - Required GitHub repository secrets: `CLOUDFLARE_API_TOKEN` (with **Cloudflare Pages: Edit**) and `CLOUDFLARE_ACCOUNT_ID`.
 2. **DNS Setup (one-time per subdomain, works with external DNS like Fastmail)**:
-   - In Cloudflare (**Workers & Pages** → `futureking` → **Custom domains**), add `futureking.sornars.com` (and later `scheherazade.sornars.com` on `scheherazade`).
-   - At your DNS provider (e.g., Fastmail DNS), keep your existing nameservers and add a `CNAME` record for `futureking.sornars.com` pointing to `futureking.pages.dev` (and later `scheherazade.sornars.com` → `scheherazade.pages.dev`).
+   - In Cloudflare (**Workers & Pages** → project → **Custom domains**), add `futureking.sornars.com` on `futureking` and `scheherazade.sornars.com` on `scheherazade`.
+   - At your DNS provider (e.g., Fastmail DNS), keep your existing nameservers and add `CNAME` records (`futureking.sornars.com` → `futureking.pages.dev`, `scheherazade.sornars.com` → `scheherazade.pages.dev`).
 3. **Importing Your Codex on Any Device**:
-   - Open `https://futureking.sornars.com`, tap the codex pill (`Sample Codex`) in the header, and select your local `tales.json`.
+   - Open `https://futureking.sornars.com` or `https://scheherazade.sornars.com`, tap the codex pill (`Sample Codex`) in the header, and select your local `tales.json`.
 
 ## Repository Structure
 
 - `packages/codex-core/` — Shared React + TypeScript reader shell, lookup/history/bookmarks, IndexedDB storage, and Vite PWA helper
 - `apps/futureking/` — *Tales of the Arthurian Knights* companion PWA (`futureking.sornars.com`)
+- `apps/scheherazade/` — *Tales of the Arabian Nights (Z-Man 2009)* companion PWA (`scheherazade.sornars.com`)
 - `pipeline/` — Modular local Python extraction (`pipeline/core/`) and game-specific parsers (`pipeline/games/<game>/`)
-- `data/` — Gitignored local workspace (`data/futureking/`, etc.) for source PDFs, extracted pages, OCR JSONs, and parse reports
+- `data/` — Gitignored local workspace (`data/futureking/`, `data/scheherazade/`, etc.) for source PDFs, extracted pages, OCR JSONs, and parse reports
 
-See [ROADMAP.md](ROADMAP.md) for the multi-game roadmap (including `apps/scheherazade` and Reaction Matrix / Encounter Tables).
+See [ROADMAP.md](ROADMAP.md) for the multi-game roadmap (including Reaction Matrices / Encounter Tables in Phase 3).

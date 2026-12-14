@@ -10,9 +10,12 @@
   "scripts": {
     "dev": "npm run dev -w @book-of-tales/futureking",
     "dev:futureking": "npm run dev -w @book-of-tales/futureking",
+    "dev:scheherazade": "npm run dev -w @book-of-tales/scheherazade",
     "build": "npm run typecheck && npm run build --workspaces --if-present",
     "build:futureking": "npm run typecheck && npm run build -w @book-of-tales/futureking",
+    "build:scheherazade": "npm run typecheck && npm run build -w @book-of-tales/scheherazade",
     "preview:futureking": "npm run preview -w @book-of-tales/futureking",
+    "preview:scheherazade": "npm run preview -w @book-of-tales/scheherazade",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run"
   },

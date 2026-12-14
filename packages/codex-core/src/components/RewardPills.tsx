@@ -16,7 +16,7 @@ export function RewardPills({
   onNavigate,
   className = '',
 }: RewardPillsProps) {
-  const { tableAssist } = useCodexConfig();
+  const { renderRewardItem, tableAssist } = useCodexConfig();
 
   if (rewards.length === 0) return null;
 
@@ -43,12 +43,18 @@ export function RewardPills({
               |
             </span>
           )}
-          <LinkedText
-            text={reward}
-            availableIds={availableIds}
-            onNavigate={onNavigate}
-          />
-          {showComputed && tableAssist?.renderRewardExtra?.(reward)}
+          {renderRewardItem ? (
+            renderRewardItem(reward, { availableIds, onNavigate, showComputed })
+          ) : (
+            <>
+              <LinkedText
+                text={reward}
+                availableIds={availableIds}
+                onNavigate={onNavigate}
+              />
+              {showComputed && tableAssist?.renderRewardExtra?.(reward)}
+            </>
+          )}
         </span>
       ))}
       <span style={{ color: 'var(--accent-primary)' }} aria-hidden="true">

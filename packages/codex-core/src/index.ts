@@ -6,6 +6,7 @@ export {
   WavyInkDivider,
 } from './components/CodexOrnaments';
 export { LinkedText } from './components/LinkedText';
+export { DestinyFaceIcon } from './components/RichParagraphList';
 export { CodexConfigProvider, useCodexConfig } from './context/CodexConfigContext';
 export { useLocalStorage } from './hooks/useLocalStorage';
 export { useModalBehavior } from './hooks/useModalBehavior';
@@ -43,6 +44,7 @@ export type {
   OutcomeAssistRenderProps,
   RewardItemRenderContext,
   TableAssistConfig,
+  TableAssistOption,
   TextSegment,
 } from './types/config';
 export type {

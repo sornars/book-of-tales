@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   extractInlineRewards,
+  extractLeadingHeading,
+  extractMatchedChoiceOutcomes,
   groupParagraphBlocks,
   parseRollRange,
 } from './paragraphBlocks';
@@ -116,5 +118,126 @@ describe('paragraphBlocks', () => {
         ],
       },
     ]);
+  });
+
+  it('extracts ALL-CAPS leading headings only when appropriate', () => {
+    expect(
+      extractLeadingHeading([
+        'SUNKEN CITADEL',
+        'Merchants whisper about a hidden harbor beneath the dunes.',
+      ]),
+    ).toEqual({
+      title: 'SUNKEN CITADEL',
+      bodyParagraphs: ['Merchants whisper about a hidden harbor beneath the dunes.'],
+    });
+
+    expect(
+      extractLeadingHeading(
+        ['SUNKEN CITADEL', 'Body paragraph.'],
+        'Existing Banner Title',
+      ),
+    ).toEqual({
+      title: 'Existing Banner Title',
+      bodyParagraphs: ['SUNKEN CITADEL', 'Body paragraph.'],
+    });
+
+    expect(
+      extractLeadingHeading([
+        'A lone caravan arrives at the gate.',
+        'You greet the travelers.',
+      ]),
+    ).toEqual({
+      title: undefined,
+      bodyParagraphs: [
+        'A lone caravan arrives at the gate.',
+        'You greet the travelers.',
+      ],
+    });
+
+    expect(extractLeadingHeading(['SUNKEN CITADEL'])).toEqual({
+      title: undefined,
+      bodyParagraphs: ['SUNKEN CITADEL'],
+    });
+  });
+
+  it('groups numbered choice options while keeping If-you conditionals intact', () => {
+    const choiceBlocks = groupParagraphBlocks([
+      'You may (Choose one):',
+      'choice 1: Inspect the bronze astrolabe.',
+      'choice 2: Barter with the spice merchant. [D1]',
+      'choice 3: Slip quietly down the lantern alley.',
+    ]);
+
+    expect(choiceBlocks).toEqual([
+      {
+        kind: 'choice-group',
+        prompt: 'You may (Choose one):',
+        options: [
+          {
+            kind: 'choice-option',
+            number: '1',
+            label: 'Choice 1',
+            text: 'Inspect the bronze astrolabe.',
+            rewards: [],
+          },
+          {
+            kind: 'choice-option',
+            number: '2',
+            label: 'Choice 2',
+            text: 'Barter with the spice merchant.',
+            rewards: ['D1'],
+          },
+          {
+            kind: 'choice-option',
+            number: '3',
+            label: 'Choice 3',
+            text: 'Slip quietly down the lantern alley.',
+            rewards: [],
+          },
+        ],
+      },
+    ]);
+
+    const conditionalBlocks = groupParagraphBlocks([
+      'You may rest or march onward:',
+      'If you rest: Restore your strength before dawn.',
+      'If you march: Cross the ridge by moonlight.',
+    ]);
+    expect(conditionalBlocks).toHaveLength(3);
+    expect(conditionalBlocks[0].kind).toBe('prose');
+    expect(conditionalBlocks[1].kind).toBe('conditional');
+    expect(conditionalBlocks[2].kind).toBe('conditional');
+  });
+
+  it('matches trailing choices to spoiler-protected outcomes 1-to-1', () => {
+    const paragraphs = [
+      'A veiled astronomer beckons from the observatory roof.',
+      'You may (Choose one and roll the Destiny Die):',
+      'choice 1: Peer through the brass telescope.',
+      'choice 2: Ask about the comet omen.',
+      'choice 3: Leave a silver coin and depart.',
+    ];
+    const outcomes = [
+      { id: 'c1', label: 'Choice 1' },
+      { id: 'c2', label: 'Choice 2' },
+      { id: 'c3', label: 'Choice 3' },
+    ];
+
+    expect(extractMatchedChoiceOutcomes(paragraphs, outcomes)).toEqual({
+      narrativeParagraphs: ['A veiled astronomer beckons from the observatory roof.'],
+      choicePrompt: 'You may (Choose one and roll the Destiny Die):',
+      choiceMetaByOutcomeId: {
+        c1: { number: '1', description: 'Peer through the brass telescope.', rewards: [] },
+        c2: { number: '2', description: 'Ask about the comet omen.', rewards: [] },
+        c3: { number: '3', description: 'Leave a silver coin and depart.', rewards: [] },
+      },
+    });
+
+    expect(
+      extractMatchedChoiceOutcomes(paragraphs, [
+        { id: 's1', label: 'Bargain' },
+        { id: 's2', label: 'Stealth' },
+      ]),
+    ).toBeNull();
   });
 });

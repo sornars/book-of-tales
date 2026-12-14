@@ -6,6 +6,7 @@ export interface RollRange {
 export type ParsedBlock =
   | { kind: 'prose'; text: string; rewards: string[] }
   | { kind: 'conditional'; label: string; text: string; rewards: string[] }
+  | { kind: 'choice-option'; number: string; label: string; text: string; rewards: string[] }
   | { kind: 'roll-prompt'; text: string; dieCount: 1 | 2; hasModifierHint: boolean }
   | {
       kind: 'roll-option';
@@ -26,6 +27,11 @@ export type GroupedParagraphItem =
   | { kind: 'prose'; text: string; rewards: string[] }
   | { kind: 'conditional'; label: string; text: string; rewards: string[] }
   | {
+      kind: 'choice-group';
+      prompt: string | null;
+      options: Array<Extract<ParsedBlock, { kind: 'choice-option' }>>;
+    }
+  | {
       kind: 'roll-group';
       prompt: Extract<ParsedBlock, { kind: 'roll-prompt' }> | null;
       options: Array<Extract<ParsedBlock, { kind: 'roll-option' }>>;
@@ -34,6 +40,16 @@ export type GroupedParagraphItem =
       kind: 'destiny-group';
       options: Array<Extract<ParsedBlock, { kind: 'destiny-option' }>>;
     };
+
+export interface MatchedChoiceMeta {
+  number: string;
+  description: string;
+  rewards: string[];
+}
+
+const ALL_CAPS_HEADING_RE = /^[A-Z][A-Z0-9\s'’\-&,]{2,55}$/;
+
+const CHOICE_OPTION_RE = /^choice\s+(\d+)\s*:\s*(.*)$/i;
 
 const CONDITIONAL_RE =
   /^(If\s+(?:you|the\s+other|he|she|it|not|any|both)\b[^:]{0,70}|Otherwise)\s*:\s*(.*)$/i;
@@ -169,6 +185,19 @@ function normalizeRollBadge(raw: string): string {
 export function parseParagraphBlock(raw: string): ParsedBlock {
   const trimmed = raw.trim();
 
+  const choiceMatch = CHOICE_OPTION_RE.exec(trimmed);
+  if (choiceMatch) {
+    const number = choiceMatch[1];
+    const { text, rewards } = extractInlineRewards(choiceMatch[2].trim());
+    return {
+      kind: 'choice-option',
+      number,
+      label: `Choice ${number}`,
+      text,
+      rewards,
+    };
+  }
+
   const destinyMatch = DESTINY_OPTION_RE.exec(trimmed);
   if (destinyMatch) {
     const rawHeader = destinyMatch[1].toLowerCase();
@@ -255,6 +284,35 @@ export function groupParagraphBlocks(paragraphs: string[]): GroupedParagraphItem
       continue;
     }
 
+    if (
+      current.kind === 'prose' &&
+      current.rewards.length === 0 &&
+      current.text.trimEnd().endsWith(':') &&
+      parsed[i + 1]?.kind === 'choice-option'
+    ) {
+      const options: Array<Extract<ParsedBlock, { kind: 'choice-option' }>> = [];
+      let j = i + 1;
+      while (j < parsed.length && parsed[j].kind === 'choice-option') {
+        options.push(parsed[j] as Extract<ParsedBlock, { kind: 'choice-option' }>);
+        j += 1;
+      }
+      items.push({ kind: 'choice-group', prompt: current.text, options });
+      i = j;
+      continue;
+    }
+
+    if (current.kind === 'choice-option') {
+      const options: Array<Extract<ParsedBlock, { kind: 'choice-option' }>> = [current];
+      let j = i + 1;
+      while (j < parsed.length && parsed[j].kind === 'choice-option') {
+        options.push(parsed[j] as Extract<ParsedBlock, { kind: 'choice-option' }>);
+        j += 1;
+      }
+      items.push({ kind: 'choice-group', prompt: null, options });
+      i = j;
+      continue;
+    }
+
     if (current.kind === 'destiny-option') {
       const options: Array<Extract<ParsedBlock, { kind: 'destiny-option' }>> = [current];
       let j = i + 1;
@@ -282,4 +340,97 @@ export function groupParagraphBlocks(paragraphs: string[]): GroupedParagraphItem
   }
 
   return items;
+}
+
+export function extractLeadingHeading(
+  paragraphs: string[],
+  existingTitle?: string,
+): { title?: string; bodyParagraphs: string[] } {
+  if (existingTitle?.trim() || paragraphs.length < 2) {
+    return { title: existingTitle, bodyParagraphs: paragraphs };
+  }
+
+  const first = paragraphs[0].trim();
+  if (ALL_CAPS_HEADING_RE.test(first) && /[A-Z].*[A-Z]/.test(first)) {
+    return {
+      title: first,
+      bodyParagraphs: paragraphs.slice(1),
+    };
+  }
+
+  return { title: existingTitle, bodyParagraphs: paragraphs };
+}
+
+export function extractMatchedChoiceOutcomes(
+  paragraphs: string[],
+  outcomes: Array<{ id: string; label: string }>,
+): {
+  narrativeParagraphs: string[];
+  choicePrompt: string | null;
+  choiceMetaByOutcomeId: Record<string, MatchedChoiceMeta>;
+} | null {
+  if (outcomes.length === 0 || paragraphs.length === 0) {
+    return null;
+  }
+
+  let choiceStartIdx = paragraphs.length;
+  const trailingChoices: Array<Extract<ParsedBlock, { kind: 'choice-option' }>> = [];
+  while (choiceStartIdx > 0) {
+    const parsed = parseParagraphBlock(paragraphs[choiceStartIdx - 1]);
+    if (parsed.kind !== 'choice-option') {
+      break;
+    }
+    trailingChoices.unshift(parsed);
+    choiceStartIdx -= 1;
+  }
+
+  if (trailingChoices.length === 0) {
+    return null;
+  }
+
+  let choicePrompt: string | null = null;
+  let cutIdx = choiceStartIdx;
+  if (choiceStartIdx > 0) {
+    const prevParsed = parseParagraphBlock(paragraphs[choiceStartIdx - 1]);
+    if (
+      prevParsed.kind === 'prose' &&
+      prevParsed.rewards.length === 0 &&
+      prevParsed.text.trimEnd().endsWith(':')
+    ) {
+      choicePrompt = prevParsed.text;
+      cutIdx = choiceStartIdx - 1;
+    }
+  }
+
+  const choicesByKey = new Map<string, MatchedChoiceMeta>();
+  for (const choice of trailingChoices) {
+    choicesByKey.set(choice.label.trim().toLowerCase(), {
+      number: choice.number,
+      description: choice.text,
+      rewards: choice.rewards,
+    });
+  }
+
+  if (choicesByKey.size !== outcomes.length) {
+    return null;
+  }
+
+  const choiceMetaByOutcomeId: Record<string, MatchedChoiceMeta> = {};
+  for (const outcome of outcomes) {
+    const meta = choicesByKey.get(outcome.label.trim().toLowerCase());
+    if (!meta) {
+      return null;
+    }
+    choiceMetaByOutcomeId[outcome.id] = meta;
+  }
+
+  if (Object.keys(choiceMetaByOutcomeId).length !== outcomes.length) {
+    return null;
+  }
+
+  return {
+    narrativeParagraphs: paragraphs.slice(0, cutIdx),
+    choicePrompt,
+    choiceMetaByOutcomeId,
+  };
 }

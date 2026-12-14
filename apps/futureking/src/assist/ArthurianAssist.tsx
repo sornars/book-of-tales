@@ -177,7 +177,7 @@ export function ArthurianOutcomeDifficultyExtra({ outcome }: { outcome: TaleOutc
   }
   return (
     <span
-      className="inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-extrabold"
+      className="inline-flex items-center rounded-full border px-2 py-0.5 text-xs leading-none font-bold tabular-nums"
       style={{
         backgroundColor: 'var(--accent-gold-soft)',
         borderColor: 'var(--accent-gold)',

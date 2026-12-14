@@ -1,5 +1,9 @@
 import { ArrowLeft, ChevronRight, FileUp } from 'lucide-react';
 import { useCodexConfig } from '../context/CodexConfigContext';
+import {
+  extractLeadingHeading,
+  extractMatchedChoiceOutcomes,
+} from '../lib/paragraphBlocks';
 import { findNearestEntries } from '../lib/talesLoader';
 import type { FontScale, RibbonColor, TaleEntry, TalesDataset } from '../types/tale';
 import { CornerFiligree as DefaultCornerFiligree, WavyInkDivider } from './CodexOrnaments';
@@ -13,7 +17,9 @@ interface TaleViewProps {
   entry: TaleEntry | undefined;
   requestedId: string;
   dataset: TalesDataset;
-  skillAssistEnabled: boolean;
+  outcomeAssistEnabled: boolean;
+  inlineRollEnabled: boolean;
+  computedExtrasEnabled: boolean;
   availableIds: Set<string>;
   fontScale: FontScale;
   isBookmarked: boolean;
@@ -37,7 +43,9 @@ export function TaleView({
   entry,
   requestedId,
   dataset,
-  skillAssistEnabled,
+  outcomeAssistEnabled,
+  inlineRollEnabled,
+  computedExtrasEnabled,
   availableIds,
   fontScale,
   isBookmarked,
@@ -179,6 +187,14 @@ export function TaleView({
     );
   }
 
+  const { title: effectiveTitle, bodyParagraphs } = extractLeadingHeading(
+    entry.paragraphs,
+    entry.title,
+  );
+  const matchedChoices = extractMatchedChoiceOutcomes(bodyParagraphs, entry.outcomes);
+  const bannerEntry =
+    effectiveTitle !== entry.title ? { ...entry, title: effectiveTitle } : entry;
+
   return (
     <article className="space-y-4">
       {canGoBack && previousId && (
@@ -208,7 +224,7 @@ export function TaleView({
         <CornerFiligree className="absolute bottom-2 right-2 rotate-180" />
 
         <TaleBanner
-          entry={entry}
+          entry={bannerEntry}
           isBookmarked={isBookmarked}
           bookmarkColor={bookmarkColor}
           onToggleBookmark={onToggleBookmark}
@@ -245,12 +261,12 @@ export function TaleView({
 
         <div className="mt-4">
           <RichParagraphList
-            paragraphs={entry.paragraphs}
+            paragraphs={matchedChoices ? matchedChoices.narrativeParagraphs : bodyParagraphs}
             availableIds={availableIds}
             onNavigate={onNavigate}
             proseSizeClass={proseSizeClass}
-            showComputedRewards={skillAssistEnabled}
-            allowInlineRoll={skillAssistEnabled}
+            showComputedRewards={computedExtrasEnabled}
+            allowInlineRoll={inlineRollEnabled}
             enableDropCap
           />
         </div>
@@ -258,7 +274,7 @@ export function TaleView({
         {entry.rewards && entry.rewards.length > 0 && (
           <RewardPills
             rewards={entry.rewards}
-            showComputed={skillAssistEnabled}
+            showComputed={computedExtrasEnabled}
             availableIds={availableIds}
             onNavigate={onNavigate}
             className="mt-4"
@@ -348,10 +364,14 @@ export function TaleView({
               key={entry.id}
               entryId={entry.id}
               outcomes={entry.outcomes}
-              skillAssistEnabled={skillAssistEnabled}
+              outcomeAssistEnabled={outcomeAssistEnabled}
+              inlineRollEnabled={inlineRollEnabled}
+              computedExtrasEnabled={computedExtrasEnabled}
               availableIds={availableIds}
               onNavigate={onNavigate}
               proseSizeClass={proseSizeClass}
+              choicePrompt={matchedChoices?.choicePrompt}
+              choiceMetaByOutcomeId={matchedChoices?.choiceMetaByOutcomeId}
             />
           </div>
         )}

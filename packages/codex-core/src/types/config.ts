@@ -12,6 +12,8 @@ export type AutoJumpMode = 'fixed-length' | 'unique-prefix' | 'manual';
 export interface ExtraHeaderToolRenderProps {
   dataset: TalesDataset;
   activeId: string;
+  assistEnabled: boolean;
+  isAssistOptionEnabled: (optionId: string) => boolean;
   onNavigate: (id: string) => void;
   onClose: () => void;
 }
@@ -54,9 +56,21 @@ export interface RewardItemRenderContext {
   showComputed: boolean;
 }
 
+export interface TableAssistOption {
+  id: string;
+  label: string;
+  description: string;
+  defaultEnabled?: boolean;
+}
+
 export interface TableAssistConfig {
   settingLabel: string;
   settingDescription: string;
+  options?: TableAssistOption[];
+  contextBarOptionId?: string;
+  outcomeAssistOptionId?: string;
+  inlineRollOptionId?: string;
+  computedExtrasOptionId?: string;
   renderContextBar?: (props: ContextBarRenderProps) => ReactNode;
   renderOutcomeAssist?: (props: OutcomeAssistRenderProps) => ReactNode;
   renderOutcomeDifficultyExtra?: (outcome: TaleOutcome) => ReactNode;

@@ -1,6 +1,9 @@
 import { ArrowRight, Dices, Sparkles, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { ContextBarRenderProps } from '@book-of-tales/core';
+import {
+  DestinyFaceIcon,
+  type ContextBarRenderProps,
+} from '@book-of-tales/core';
 import {
   formatDestinyFace,
   rollDestinyDie,
@@ -8,7 +11,11 @@ import {
   type DestinyDieFace,
 } from './arabianDice';
 
-const FACES: Array<{ face: DestinyDieFace; symbol: string; title: string }> = [
+const FACES: Array<{
+  face: DestinyDieFace;
+  symbol: '−' | '0' | '+';
+  title: string;
+}> = [
   { face: '-', symbol: '−', title: 'Minus (−1 paragraph)' },
   { face: '0', symbol: '0', title: 'Blank (stay on paragraph)' },
   { face: '+', symbol: '+', title: 'Plus (+1 paragraph)' },
@@ -91,9 +98,11 @@ export function DestinyShifterBar({
                     color: isHighlighted ? '#ffffff' : 'var(--text-primary)',
                   }}
                 >
-                  <span>{symbol}</span>
+                  <DestinyFaceIcon symbol={symbol} className="block h-3 w-3" />
                   {targetId && (
-                    <span className="font-normal opacity-80">#{targetId}</span>
+                    <span className="leading-none font-normal opacity-80 tabular-nums">
+                      #{targetId}
+                    </span>
                   )}
                 </button>
               );

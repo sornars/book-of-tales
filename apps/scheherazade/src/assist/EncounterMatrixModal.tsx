@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
+  DestinyFaceIcon,
   useModalBehavior,
   type ExtraHeaderToolRenderProps,
 } from '@book-of-tales/core';
@@ -44,7 +45,11 @@ interface RollSummary {
   clampedRoll: number;
 }
 
-const DESTINY_FACES: Array<{ face: DestinyDieFace; symbol: string; sub: string }> = [
+const DESTINY_FACES: Array<{
+  face: DestinyDieFace;
+  symbol: '−' | '0' | '+';
+  sub: string;
+}> = [
   { face: '-', symbol: '−', sub: '−1' },
   { face: '0', symbol: '0', sub: 'Base' },
   { face: '+', symbol: '+', sub: '+1' },
@@ -52,10 +57,14 @@ const DESTINY_FACES: Array<{ face: DestinyDieFace; symbol: string; sub: string }
 
 export function EncounterMatrixModal({
   dataset,
+  isAssistOptionEnabled,
   onNavigate,
   onClose,
 }: ExtraHeaderToolRenderProps) {
   useModalBehavior(true, onClose);
+
+  const showEncounterRoller = isAssistOptionEnabled('encounter-roller');
+  const showMatrixDestinyRoller = isAssistOptionEnabled('matrix-destiny-roller');
 
   const extras = useMemo(() => extractArabianExtras(dataset), [dataset]);
   const sortedTables = useMemo(
@@ -392,84 +401,87 @@ export function EncounterMatrixModal({
                   </div>
 
                   {/* Encounter Die Helper */}
-                  <div
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2"
-                    style={{
-                      backgroundColor: 'var(--bg-elevated)',
-                      borderColor: 'var(--border-subtle)',
-                    }}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className="text-[11px] font-semibold uppercase tracking-wide"
-                        style={{ color: 'var(--text-muted)' }}
-                      >
-                        Mod
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setModifier((m) => Math.max(-5, m - 1))}
-                        aria-label="Decrease encounter roll modifier"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border"
-                        style={{
-                          backgroundColor: 'var(--bg-surface)',
-                          borderColor: 'var(--border-subtle)',
-                          color: 'var(--text-primary)',
-                        }}
-                      >
-                        <Minus className="h-3.5 w-3.5" />
-                      </button>
-                      <span
-                        className="min-w-7 text-center text-xs font-bold"
-                        style={{ color: 'var(--text-primary)' }}
-                      >
-                        {modifier >= 0 ? `+${modifier}` : modifier}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setModifier((m) => Math.min(8, m + 1))}
-                        aria-label="Increase encounter roll modifier"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border"
-                        style={{
-                          backgroundColor: 'var(--bg-surface)',
-                          borderColor: 'var(--border-subtle)',
-                          color: 'var(--text-primary)',
-                        }}
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
+                  {/* Roll Toolbar */}
+                  {showEncounterRoller && (
+                    <div
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2"
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        borderColor: 'var(--border-subtle)',
+                      }}
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className="text-[11px] font-semibold uppercase tracking-wide"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          Mod
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setModifier((m) => Math.max(-5, m - 1))}
+                          aria-label="Decrease encounter roll modifier"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border"
+                          style={{
+                            backgroundColor: 'var(--bg-surface)',
+                            borderColor: 'var(--border-subtle)',
+                            color: 'var(--text-primary)',
+                          }}
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <span
+                          className="min-w-7 text-center text-xs font-bold"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          {modifier >= 0 ? `+${modifier}` : modifier}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setModifier((m) => Math.min(8, m + 1))}
+                          aria-label="Increase encounter roll modifier"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border"
+                          style={{
+                            backgroundColor: 'var(--bg-surface)',
+                            borderColor: 'var(--border-subtle)',
+                            color: 'var(--text-primary)',
+                          }}
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
 
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => handleRollTable(6)}
-                        className="inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-bold text-white"
-                        style={{
-                          backgroundColor: 'var(--accent-primary)',
-                          borderColor: 'var(--accent-primary)',
-                        }}
-                      >
-                        <Dices className="h-3.5 w-3.5" />
-                        <span>1d6</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleRollTable(12)}
-                        className="inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-bold"
-                        style={{
-                          backgroundColor: 'var(--bg-surface)',
-                          borderColor: 'var(--border-strong)',
-                          color: 'var(--text-primary)',
-                        }}
-                      >
-                        <Dices className="h-3.5 w-3.5" />
-                        <span>1d12</span>
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleRollTable(6)}
+                          className="inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-bold text-white"
+                          style={{
+                            backgroundColor: 'var(--accent-primary)',
+                            borderColor: 'var(--accent-primary)',
+                          }}
+                        >
+                          <Dices className="h-3.5 w-3.5" />
+                          <span>1d6</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRollTable(12)}
+                          className="inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-bold"
+                          style={{
+                            backgroundColor: 'var(--bg-surface)',
+                            borderColor: 'var(--border-strong)',
+                            color: 'var(--text-primary)',
+                          }}
+                        >
+                          <Dices className="h-3.5 w-3.5" />
+                          <span>1d12</span>
+                        </button>
+                      </div>
                     </div>
-                  </div>
+                  )}
 
-                  {rollSummary && (
+                  {showEncounterRoller && rollSummary && (
                     <div
                       className="flex items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold"
                       style={{
@@ -513,7 +525,7 @@ export function EncounterMatrixModal({
                   {/* 12 Rows */}
                   <div className="space-y-1.5">
                     {activeTable.rows.map((row) => {
-                      const isRolled = rollSummary?.clampedRoll === row.roll;
+                      const isRolled = showEncounterRoller && rollSummary?.clampedRoll === row.roll;
                       return (
                         <button
                           key={`${activeTable.id}-${row.roll}`}
@@ -801,19 +813,21 @@ export function EncounterMatrixModal({
                               )}
                             </div>
 
-                            <button
-                              type="button"
-                              onClick={() => setDestinyFace(rollDestinyDie())}
-                              className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold"
-                              style={{
-                                backgroundColor: 'var(--bg-surface)',
-                                borderColor: 'var(--border-strong)',
-                                color: 'var(--text-primary)',
-                              }}
-                            >
-                              <Sparkles className="h-3.5 w-3.5" />
-                              <span>Roll Destiny Die</span>
-                            </button>
+                            {showMatrixDestinyRoller && (
+                              <button
+                                type="button"
+                                onClick={() => setDestinyFace(rollDestinyDie())}
+                                className="inline-flex min-h-9 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold"
+                                style={{
+                                  backgroundColor: 'var(--bg-surface)',
+                                  borderColor: 'var(--border-strong)',
+                                  color: 'var(--text-primary)',
+                                }}
+                              >
+                                <Sparkles className="h-3.5 w-3.5" />
+                                <span>Roll Destiny Die</span>
+                              </button>
+                            )}
                           </div>
 
                           <div className="grid grid-cols-3 gap-2">
@@ -824,7 +838,7 @@ export function EncounterMatrixModal({
                                   key={face}
                                   type="button"
                                   onClick={() => setDestinyFace(face)}
-                                  className="flex min-h-11 flex-col items-center justify-center rounded-xl border py-1.5 transition-colors"
+                                  className="flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl border py-1.5 transition-colors"
                                   style={{
                                     backgroundColor: active
                                       ? 'var(--accent-gold-soft)'
@@ -835,11 +849,9 @@ export function EncounterMatrixModal({
                                     color: 'var(--text-primary)',
                                   }}
                                 >
-                                  <span className="font-display text-base font-extrabold leading-tight">
-                                    {symbol}
-                                  </span>
+                                  <DestinyFaceIcon symbol={symbol} className="block h-4 w-4" />
                                   <span
-                                    className="text-[10px] font-semibold"
+                                    className="text-[10px] leading-none font-semibold"
                                     style={{ color: 'var(--text-muted)' }}
                                   >
                                     {sub}

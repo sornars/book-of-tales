@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useCodexConfig } from '../context/CodexConfigContext';
 import { useModalBehavior } from '../hooks/useModalBehavior';
+import { isAssistFeatureEnabled, type AssistOptionsState } from '../lib/assistOptions';
 import type { CodexOrigin } from '../lib/talesLoader';
 import type { FontScale, ResolvedTheme, TalesDataset, ThemeMode } from '../types/tale';
 
@@ -27,6 +28,8 @@ interface SettingsModalProps {
   onToggleAutoJump: () => void;
   skillAssistEnabled: boolean;
   onToggleSkillAssist: () => void;
+  assistOptions: AssistOptionsState;
+  onToggleAssistOption: (optionId: string) => void;
   wakeLockEnabled: boolean;
   wakeLockSupported: boolean;
   wakeLockActive: boolean;
@@ -55,11 +58,13 @@ const FONT_OPTIONS: Array<{ id: FontScale; label: string; sample: string }> = [
 function SettingSwitch({
   checked,
   disabled = false,
+  size = 'md',
   onToggle,
   label,
 }: {
   checked: boolean;
   disabled?: boolean;
+  size?: 'md' | 'sm';
   onToggle: () => void;
   label: string;
 }) {
@@ -71,15 +76,19 @@ function SettingSwitch({
       aria-label={label}
       disabled={disabled}
       onClick={onToggle}
-      className="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors disabled:opacity-45"
+      className={`relative inline-flex shrink-0 items-center rounded-full border transition-colors disabled:opacity-45 ${
+        size === 'sm' ? 'h-6 w-10' : 'h-7 w-12'
+      }`}
       style={{
         backgroundColor: checked ? 'var(--accent-primary)' : 'var(--bg-surface)',
         borderColor: checked ? 'var(--accent-primary)' : 'var(--border-strong)',
       }}
     >
       <span
-        className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
-          checked ? 'translate-x-6' : 'translate-x-1'
+        className={`inline-block rounded-full bg-white shadow transition-transform ${
+          size === 'sm'
+            ? `h-4 w-4 ${checked ? 'translate-x-5' : 'translate-x-0.5'}`
+            : `h-5 w-5 ${checked ? 'translate-x-6' : 'translate-x-1'}`
         }`}
       />
     </button>
@@ -98,6 +107,8 @@ export function SettingsModal({
   onToggleAutoJump,
   skillAssistEnabled,
   onToggleSkillAssist,
+  assistOptions,
+  onToggleAssistOption,
   wakeLockEnabled,
   wakeLockSupported,
   wakeLockActive,
@@ -274,23 +285,62 @@ export function SettingsModal({
             )}
 
             {tableAssist && (
-              <div className="flex items-center justify-between gap-3 p-3.5" style={{ borderColor: 'var(--border-subtle)' }}>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <Dices className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
-                    <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
-                      {tableAssist.settingLabel}
+              <div className="p-3.5" style={{ borderColor: 'var(--border-subtle)' }}>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <Dices className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+                      <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                        {tableAssist.settingLabel}
+                      </p>
+                    </div>
+                    <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
+                      {tableAssist.settingDescription}
                     </p>
                   </div>
-                  <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
-                    {tableAssist.settingDescription}
-                  </p>
+                  <SettingSwitch
+                    checked={skillAssistEnabled}
+                    onToggle={onToggleSkillAssist}
+                    label={tableAssist.settingLabel}
+                  />
                 </div>
-                <SettingSwitch
-                  checked={skillAssistEnabled}
-                  onToggle={onToggleSkillAssist}
-                  label={tableAssist.settingLabel}
-                />
+
+                {skillAssistEnabled && tableAssist.options && tableAssist.options.length > 0 && (
+                  <div
+                    className="mt-3 ml-2 space-y-2.5 border-l-2 pl-3.5"
+                    style={{ borderColor: 'var(--border-subtle)' }}
+                  >
+                    {tableAssist.options.map((opt) => {
+                      const optChecked = isAssistFeatureEnabled(
+                        true,
+                        opt.id,
+                        tableAssist,
+                        assistOptions,
+                      );
+                      return (
+                        <div key={opt.id} className="flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <p
+                              className="text-xs font-semibold"
+                              style={{ color: 'var(--text-primary)' }}
+                            >
+                              {opt.label}
+                            </p>
+                            <p className="mt-0.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                              {opt.description}
+                            </p>
+                          </div>
+                          <SettingSwitch
+                            size="sm"
+                            checked={optChecked}
+                            onToggle={() => onToggleAssistOption(opt.id)}
+                            label={opt.label}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
 

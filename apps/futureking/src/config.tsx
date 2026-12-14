@@ -50,6 +50,22 @@ export const futureKingConfig: GameConfig = {
     settingLabel: 'Skill Check & # Calculator',
     settingDescription:
       'Show Age/Loc # bar, calculated difficulties, and interactive d6 roller.',
+    contextBarOptionId: 'context-bar',
+    computedExtrasOptionId: 'context-bar',
+    outcomeAssistOptionId: 'skill-roller',
+    inlineRollOptionId: 'skill-roller',
+    options: [
+      {
+        id: 'context-bar',
+        label: 'Age / Location # Bar & Formulas',
+        description: 'Show the Current Age / Location # bar and resolved dynamic values.',
+      },
+      {
+        id: 'skill-roller',
+        label: 'Skill Check & Die Rollers',
+        description: 'Show interactive 1d6 skill check and inline die roll buttons.',
+      },
+    ],
     Provider: ArthurianAssistProvider,
     renderContextBar: () => <ArthurianContextBar />,
     renderOutcomeAssist: (props) => <ArthurianOutcomeAssist {...props} />,

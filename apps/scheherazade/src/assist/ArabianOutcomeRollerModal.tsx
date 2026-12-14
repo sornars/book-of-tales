@@ -1,6 +1,6 @@
 import { Dices, Minus, Plus, Sparkles, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useModalBehavior } from '@book-of-tales/core';
+import { DestinyFaceIcon, useModalBehavior } from '@book-of-tales/core';
 import {
   resolveD6Outcome,
   resolveDestinyOutcome,
@@ -18,7 +18,11 @@ interface ArabianOutcomeRollerModalProps {
 }
 
 const DIE_FACES = [1, 2, 3, 4, 5, 6] as const;
-const DESTINY_FACES: Array<{ face: DestinyDieFace; symbol: string; name: string }> = [
+const DESTINY_FACES: Array<{
+  face: DestinyDieFace;
+  symbol: '−' | '0' | '+';
+  name: string;
+}> = [
   { face: '-', symbol: '−', name: 'Minus' },
   { face: '0', symbol: '0', name: 'Blank' },
   { face: '+', symbol: '+', name: 'Plus' },
@@ -122,15 +126,18 @@ export function ArabianOutcomeRollerModal({
                     key={face}
                     type="button"
                     onClick={() => handleDestinyRoll(face)}
-                    className="flex min-h-12 flex-col items-center justify-center rounded-xl border py-2 transition-transform active:scale-95"
+                    className="flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl border py-2 transition-transform active:scale-95"
                     style={{
                       backgroundColor: 'var(--bg-elevated)',
                       borderColor: 'var(--border-subtle)',
                       color: 'var(--text-primary)',
                     }}
                   >
-                    <span className="font-display text-lg font-extrabold">{symbol}</span>
-                    <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    <DestinyFaceIcon symbol={symbol} className="block h-4 w-4" />
+                    <span
+                      className="text-[11px] leading-none"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
                       {name}
                     </span>
                   </button>
@@ -160,7 +167,7 @@ export function ArabianOutcomeRollerModal({
                   <Minus className="h-4 w-4" />
                 </button>
                 <span
-                  className="font-display inline-flex h-9 min-w-10 items-center justify-center rounded-lg border px-2 text-base font-extrabold"
+                  className="font-display inline-flex h-9 min-w-10 items-center justify-center rounded-lg border px-2 text-base leading-none font-bold tabular-nums"
                   style={{
                     backgroundColor: 'var(--bg-elevated)',
                     borderColor: 'var(--accent-gold)',
@@ -209,7 +216,7 @@ export function ArabianOutcomeRollerModal({
                     key={face}
                     type="button"
                     onClick={() => handleD6Roll(face)}
-                    className="font-display flex min-h-11 items-center justify-center rounded-xl border text-base font-bold transition-transform active:scale-95"
+                    className="font-display flex min-h-11 items-center justify-center rounded-xl border text-base leading-none font-bold tabular-nums transition-transform active:scale-95"
                     style={{
                       backgroundColor: 'var(--bg-elevated)',
                       borderColor: 'var(--border-subtle)',

@@ -66,9 +66,39 @@ export const scheherazadeConfig: GameConfig = {
     },
   ],
   tableAssist: {
-    settingLabel: 'Destiny Die & Outcome Roller',
+    settingLabel: 'Dice & Table Rollers',
     settingDescription:
-      'Show Destiny Die ±1 shifter bar and spoiler-safe 1d6 / Destiny Die outcome rollers.',
+      'Enable digital dice rollers across paragraphs, outcomes, and encounter tables. Turn off to roll physical dice only.',
+    contextBarOptionId: 'destiny-bar',
+    inlineRollOptionId: 'paragraph-rolls',
+    outcomeAssistOptionId: 'outcome-roller',
+    options: [
+      {
+        id: 'destiny-bar',
+        label: 'Destiny Die Paragraph Shifter',
+        description: 'Show the Destiny Die ±1 shifter bar and roller below the lookup bar.',
+      },
+      {
+        id: 'paragraph-rolls',
+        label: 'Paragraph & Choice Dice',
+        description: 'Show inline 1d6, 2d6, and Destiny Die roll buttons inside entries and choices.',
+      },
+      {
+        id: 'outcome-roller',
+        label: 'Spoiler-Safe Outcome Roller',
+        description: 'Show the Roll 1d6 / Destiny Die button above spoiler-protected outcome lists.',
+      },
+      {
+        id: 'encounter-roller',
+        label: 'Encounter Table Dice (1d6 / 1d12)',
+        description: 'Show the modifier stepper and 1d6 / 1d12 roller in Encounter Tables.',
+      },
+      {
+        id: 'matrix-destiny-roller',
+        label: 'Matrix Destiny Die Roller',
+        description: 'Show the Roll Destiny Die button when resolving Reaction Matrices.',
+      },
+    ],
     Provider: ArabianAssistProvider,
     renderContextBar: (props) => <ArabianContextBar {...props} />,
     renderOutcomeAssist: (props) => <ArabianOutcomeAssist {...props} />,

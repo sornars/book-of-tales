@@ -7,26 +7,37 @@ import {
 } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import { useCodexConfig } from '../context/CodexConfigContext';
+import type { MatchedChoiceMeta } from '../lib/paragraphBlocks';
 import type { TaleOutcome } from '../types/tale';
 import { RewardPills } from './RewardPills';
 import { RichParagraphList } from './RichParagraphList';
 
+const EMPTY_AVAILABLE_IDS = new Set<string>();
+
 interface OutcomeAccordionProps {
   entryId: string;
   outcomes: TaleOutcome[];
-  skillAssistEnabled: boolean;
+  outcomeAssistEnabled: boolean;
+  inlineRollEnabled: boolean;
+  computedExtrasEnabled: boolean;
   availableIds: Set<string>;
   onNavigate: (id: string) => void;
   proseSizeClass: string;
+  choicePrompt?: string | null;
+  choiceMetaByOutcomeId?: Record<string, MatchedChoiceMeta>;
 }
 
 export function OutcomeAccordion({
   entryId,
   outcomes,
-  skillAssistEnabled,
+  outcomeAssistEnabled,
+  inlineRollEnabled,
+  computedExtrasEnabled,
   availableIds,
   onNavigate,
   proseSizeClass,
+  choicePrompt,
+  choiceMetaByOutcomeId,
 }: OutcomeAccordionProps) {
   const { tableAssist } = useCodexConfig();
   const [openIds, setOpenIds] = useState<Record<string, boolean>>({});
@@ -52,6 +63,7 @@ export function OutcomeAccordion({
     return null;
   }
 
+  const isChoiceMode = Boolean(choiceMetaByOutcomeId);
   const anyOpen = outcomes.some((o) => Boolean(openIds[o.id]));
   const allOpen = outcomes.every((o) => Boolean(openIds[o.id]));
 
@@ -83,7 +95,7 @@ export function OutcomeAccordion({
             className="font-display text-xs font-bold uppercase tracking-wider"
             style={{ color: 'var(--text-secondary)' }}
           >
-            Outcomes (Spoiler Protected)
+            {isChoiceMode ? 'Choices (Spoiler Protected)' : 'Outcomes (Spoiler Protected)'}
           </span>
         </div>
         {anyOpen && (
@@ -103,7 +115,16 @@ export function OutcomeAccordion({
         )}
       </div>
 
-      {skillAssistEnabled &&
+      {isChoiceMode && choicePrompt && (
+        <p
+          className="font-serif-tale text-sm italic sm:text-base"
+          style={{ color: 'var(--text-secondary)' }}
+        >
+          {choicePrompt}
+        </p>
+      )}
+
+      {outcomeAssistEnabled &&
         tableAssist?.renderOutcomeAssist?.({
           outcomes,
           entryId,
@@ -114,6 +135,7 @@ export function OutcomeAccordion({
         {outcomes.map((outcome) => {
           const isOpen = Boolean(openIds[outcome.id]);
           const badgeText = outcome.difficulty ?? outcome.badge;
+          const choiceMeta = choiceMetaByOutcomeId?.[outcome.id];
           return (
             <div
               key={outcome.id}
@@ -136,67 +158,108 @@ export function OutcomeAccordion({
                   backgroundColor: isOpen ? 'var(--bg-elevated)' : 'transparent',
                 }}
               >
-                <div className="flex flex-wrap items-center gap-2">
-                  {outcome.skill ? (
-                    <>
+                {choiceMeta ? (
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <span
+                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border font-sans text-xs leading-none font-bold tabular-nums"
+                      style={{
+                        backgroundColor: isOpen
+                          ? 'var(--accent-primary)'
+                          : 'var(--bg-medallion)',
+                        color: isOpen ? '#ffffff' : 'var(--text-medallion)',
+                        borderColor: isOpen
+                          ? 'var(--accent-primary)'
+                          : 'var(--border-medallion)',
+                      }}
+                    >
+                      {choiceMeta.number}
+                    </span>
+                    <div className="min-w-0 flex-1 space-y-1.5">
                       <span
-                        className="font-semibold"
+                        className="font-display block text-xs font-bold tracking-wider uppercase"
+                        style={{ color: 'var(--accent-primary)' }}
+                      >
+                        Choice {choiceMeta.number}
+                      </span>
+                      <p
+                        className={`font-serif-tale leading-snug ${proseSizeClass}`}
                         style={{ color: 'var(--text-primary)' }}
                       >
-                        {outcome.skill}
-                      </span>
-                      {badgeText && (
-                        <span className="inline-flex items-center gap-1">
+                        {choiceMeta.description}
+                      </p>
+                      {choiceMeta.rewards.length > 0 && (
+                        <RewardPills
+                          rewards={choiceMeta.rewards}
+                          showComputed={computedExtrasEnabled}
+                          availableIds={EMPTY_AVAILABLE_IDS}
+                          onNavigate={onNavigate}
+                        />
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {outcome.skill ? (
+                      <>
+                        <span
+                          className="font-semibold"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          {outcome.skill}
+                        </span>
+                        {badgeText && (
+                          <span className="inline-flex items-center gap-1">
+                            <span
+                              className="inline-flex h-6 min-w-6 items-center justify-center rounded-full border px-2 text-xs leading-none font-bold tabular-nums"
+                              style={{
+                                backgroundColor: 'var(--bg-medallion)',
+                                color: 'var(--text-medallion)',
+                                borderColor: 'var(--border-medallion)',
+                              }}
+                            >
+                              {badgeText}
+                            </span>
+                            {computedExtrasEnabled &&
+                              tableAssist?.renderOutcomeDifficultyExtra?.(outcome)}
+                          </span>
+                        )}
+                        {outcome.isFailure && (
                           <span
-                            className="inline-flex h-6 min-w-6 items-center justify-center rounded-full border px-2 text-xs font-bold"
+                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs leading-none font-semibold"
+                            style={{
+                              backgroundColor: 'var(--danger-bg)',
+                              color: 'var(--danger-text)',
+                            }}
+                          >
+                            <ShieldAlert className="h-3 w-3" />
+                            Failure
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <>
+                        <span
+                          className="font-semibold"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          {outcome.label}
+                        </span>
+                        {outcome.badge && (
+                          <span
+                            className="inline-flex h-6 min-w-6 items-center justify-center rounded-full border px-2 text-xs leading-none font-bold tabular-nums"
                             style={{
                               backgroundColor: 'var(--bg-medallion)',
                               color: 'var(--text-medallion)',
                               borderColor: 'var(--border-medallion)',
                             }}
                           >
-                            {badgeText}
+                            {outcome.badge}
                           </span>
-                          {skillAssistEnabled &&
-                            tableAssist?.renderOutcomeDifficultyExtra?.(outcome)}
-                        </span>
-                      )}
-                      {outcome.isFailure && (
-                        <span
-                          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold"
-                          style={{
-                            backgroundColor: 'var(--danger-bg)',
-                            color: 'var(--danger-text)',
-                          }}
-                        >
-                          <ShieldAlert className="h-3 w-3" />
-                          Failure
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <span
-                        className="font-semibold"
-                        style={{ color: 'var(--text-primary)' }}
-                      >
-                        {outcome.label}
-                      </span>
-                      {outcome.badge && (
-                        <span
-                          className="inline-flex h-6 min-w-6 items-center justify-center rounded-full border px-2 text-xs font-bold"
-                          style={{
-                            backgroundColor: 'var(--bg-medallion)',
-                            color: 'var(--text-medallion)',
-                            borderColor: 'var(--border-medallion)',
-                          }}
-                        >
-                          {outcome.badge}
-                        </span>
-                      )}
-                    </>
-                  )}
-                </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
 
                 <div
                   className="flex shrink-0 items-center gap-1.5 text-xs font-medium"
@@ -221,13 +284,13 @@ export function OutcomeAccordion({
                     availableIds={availableIds}
                     onNavigate={onNavigate}
                     proseSizeClass={proseSizeClass}
-                    showComputedRewards={skillAssistEnabled}
-                    allowInlineRoll={skillAssistEnabled}
+                    showComputedRewards={computedExtrasEnabled}
+                    allowInlineRoll={inlineRollEnabled}
                   />
 
                   <RewardPills
                     rewards={outcome.rewards}
-                    showComputed={skillAssistEnabled}
+                    showComputed={computedExtrasEnabled}
                     availableIds={availableIds}
                     onNavigate={onNavigate}
                     className="pt-1"
@@ -252,7 +315,7 @@ export function OutcomeAccordion({
             }}
           >
             <Eye className="h-3.5 w-3.5" />
-            <span>Reveal All Outcomes</span>
+            <span>{isChoiceMode ? 'Reveal All Choices' : 'Reveal All Outcomes'}</span>
           </button>
         </div>
       )}

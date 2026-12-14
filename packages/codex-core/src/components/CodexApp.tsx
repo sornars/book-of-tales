@@ -4,6 +4,11 @@ import { useLocalStorage } from '../hooks/useLocalStorage';
 import { useResolvedTheme } from '../hooks/useResolvedTheme';
 import { useWakeLock } from '../hooks/useWakeLock';
 import {
+  isAssistFeatureEnabled,
+  resolveAssistFlags,
+  type AssistOptionsState,
+} from '../lib/assistOptions';
+import {
   getBookmarkItem,
   hasBookmark,
   normalizeBookmarks,
@@ -68,6 +73,23 @@ export function CodexApp({ config }: CodexAppProps) {
   const [skillAssistEnabled, setSkillAssistEnabled] = useLocalStorage<boolean>(
     `${storagePrefix}skill-assist`,
     false,
+  );
+  const [assistOptions, setAssistOptions] = useLocalStorage<AssistOptionsState>(
+    `${storagePrefix}assist-options`,
+    {},
+  );
+  const assistFlags = useMemo(
+    () => resolveAssistFlags(skillAssistEnabled, tableAssist, assistOptions),
+    [skillAssistEnabled, tableAssist, assistOptions],
+  );
+  const handleToggleAssistOption = useCallback(
+    (optionId: string) => {
+      setAssistOptions((prev) => {
+        const current = isAssistFeatureEnabled(true, optionId, tableAssist, prev);
+        return { ...prev, [optionId]: !current };
+      });
+    },
+    [setAssistOptions, tableAssist],
   );
   const [autoJumpOnExactMatch, setAutoJumpOnExactMatch] = useLocalStorage<boolean>(
     `${storagePrefix}lookup-autojump`,
@@ -364,7 +386,7 @@ export function CodexApp({ config }: CodexAppProps) {
       <HeaderBar
         dataset={dataset}
         codexOrigin={codexOrigin}
-        skillAssistEnabled={skillAssistEnabled}
+        skillAssistEnabled={assistFlags.anyEnabled}
         wakeLockActive={wakeLockActive}
         bookmarkCount={bookmarks.length}
         historyCount={historyTrail.length}
@@ -392,7 +414,7 @@ export function CodexApp({ config }: CodexAppProps) {
         onNavigate={navigateTo}
       />
 
-      {skillAssistEnabled &&
+      {assistFlags.contextBarEnabled &&
         tableAssist?.renderContextBar?.({
           dataset,
           activeId,
@@ -417,7 +439,9 @@ export function CodexApp({ config }: CodexAppProps) {
             entry={activeEntry}
             requestedId={activeId}
             dataset={dataset}
-            skillAssistEnabled={skillAssistEnabled}
+            outcomeAssistEnabled={assistFlags.outcomeAssistEnabled}
+            inlineRollEnabled={assistFlags.inlineRollEnabled}
+            computedExtrasEnabled={assistFlags.computedExtrasEnabled}
             availableIds={availableIds}
             fontScale={fontScale}
             isBookmarked={hasBookmark(bookmarks, activeId)}
@@ -445,6 +469,8 @@ export function CodexApp({ config }: CodexAppProps) {
         onToggleAutoJump={() => setAutoJumpOnExactMatch((prev) => !prev)}
         skillAssistEnabled={skillAssistEnabled}
         onToggleSkillAssist={() => setSkillAssistEnabled((prev) => !prev)}
+        assistOptions={assistOptions}
+        onToggleAssistOption={handleToggleAssistOption}
         wakeLockEnabled={wakeLockEnabled}
         wakeLockSupported={wakeLockSupported}
         wakeLockActive={wakeLockActive}
@@ -495,6 +521,8 @@ export function CodexApp({ config }: CodexAppProps) {
       {activeTool?.render({
         dataset,
         activeId,
+        assistEnabled: skillAssistEnabled,
+        isAssistOptionEnabled: assistFlags.isOptionEnabled,
         onNavigate: navigateTo,
         onClose: () => setActiveToolId(null),
       })}

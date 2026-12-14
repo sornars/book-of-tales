@@ -73,6 +73,10 @@ body {
     0 2px 6px rgba(0, 0, 0, 0.2);
 }
 
+.codex-dropcap {
+  display: flow-root;
+}
+
 .codex-dropcap::first-letter {
   font-family: 'Cinzel', Georgia, 'Times New Roman', serif;
   float: left;

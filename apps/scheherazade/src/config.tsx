@@ -37,7 +37,7 @@ export const scheherazadeConfig: GameConfig = {
   autoJumpSettingDescription:
     'Jump immediately when typed digits uniquely match one paragraph (174–2600).',
   quickJumpIds: [],
-  lookupPlaceholder: 'Paragraph # (174–2600)',
+  lookupPlaceholder: 'Paragraph #',
   pageLabelPrefix: 'Book p.',
   bookmarkNotePlaceholder: 'Story, quest, or encounter note...',
   sampleNotFoundHelp: (

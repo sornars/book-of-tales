@@ -35,7 +35,7 @@ export const futureKingConfig: GameConfig = {
   autoJumpSettingDescription:
     'Jump immediately when 4 digits match an entry (helpful on iOS numeric keypad).',
   quickJumpIds: ['1000', 'epilogue'],
-  lookupPlaceholder: 'Entry # (1035)',
+  lookupPlaceholder: 'Entry #',
   pageLabelPrefix: 'Folio p.',
   bookmarkNotePlaceholder: 'Quest or knight note...',
   sampleNotFoundHelp: (

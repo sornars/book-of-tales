@@ -34,8 +34,15 @@ Roadmap for evolving `Future King` into the **`book-of-tales`** monorepo support
 - [x] Extract/compile Encounter Tables (`1–121`) & Reaction Matrices (`A`–`O`) locally into `matrices.json` and `tales.json` under `dataset.extras` (zero-OCR PDF extractors `parse_encounters.py` and `parse_matrices.py`, so mobile users still import a single `tales.json` into IndexedDB).
 - [x] Plug an **Encounter / Matrix** tool (`EncounterMatrixModal.tsx`) into `GameConfig.extraHeaderTools` allowing players to pick/roll Encounter Table → Matrix Letter + Action → Destiny Die (`- / 0 / +`) → jump directly to the resulting paragraph.
 
+### [x] Phase 4 — Cloud Sync, In-App PWA Updates & Pipeline Hygiene *(Completed)*
+- [x] **Hardened In-App PWA Updates**: Prompt-based Service Worker (`registerType: 'prompt'`, `clientsClaim`, `updateViaCache: 'none'`), non-precached `version.json` build checks, Cloudflare `_headers`, and Settings **App Updates** + cache-safe **Reload** (`usePwaUpdater.ts`).
+- [x] **Private Cloudflare R2 Codex Sync**: Authenticated Pages Functions (`/api/codex`, `/api/codex/meta` via `codexHandler.ts`), one-tap `CodexUpdateBanner`, `scripts/upload-codex.mjs`, and opt-in `.githooks/post-commit` auto-upload (`--if-changed`).
+- [x] **Repeatable OCR Patch Pipeline**: Idempotent `pipeline/core/ocr_patches.py` applied automatically from local `data/<game>/ocr_patches.json` during parsing, plus auto-discovery of adjacent `matrices.json` and upload validation for `scheherazade`.
+- [x] **Tabletop & Mobile Polish**: Spoiler-free Scheherazade Start Folio (`ArabianHomeView.tsx`), Places of Power Choice Cards with centered Destiny Die glyphs, grouped parent/child **Dice & Table Rollers** settings (`assistOptions.ts`), and compact mobile lookup placeholders.
+
 ---
 
-## Future King Backlog
-- **Knight Sheet & Story Token Tracker**: Plug into `GameConfig.extraHeaderTools` to track the 12 Skills, Renown, Destiny Points, Statuses, Quests, and Story Tokens.
-- **Read-Aloud Narration (TTS)**: Web Speech API play/pause controls in `packages/codex-core`.
+## Backlog
+- **Knight Sheet & Story Token Tracker (`futureking`)**: Plug into `GameConfig.extraHeaderTools` to track the 12 Skills, Renown, Destiny Points, Statuses, Quests, and Story Tokens.
+- **Read-Aloud Narration (TTS) (`@book-of-tales/core`)**: Spoiler-safe Web Speech API play/pause/stop/speed controls for entries and revealed outcomes.
+- **Character & Status Sheet (`scheherazade`)**: Track Destiny / Story Points, Wealth track, Skills, Statuses, and Treasures alongside outcome highlighting.

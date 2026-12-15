@@ -8,9 +8,11 @@ This directory contains a modular 3-stage local Python pipeline that extracts pa
 
 - `pipeline/core/`
   - `extract_pages.py` — Shared PDF embedded image extractor (`pdf -> data/<game>/pages/`)
+  - `ocr_patches.py` — Idempotent local OCR correction loader & applier (`data/<game>/ocr_patches.json`)
   - `ocr_runner.py` — Shared Gemini / Tesseract / RapidOCR batch runner & column slicer
   - `profile.py` — Shared `GamePipelineProfile` dataclass
   - `run_pipeline.py` — Unified CLI (`--game arthurian` | `--game scheherazade`)
+  - `test_ocr_patches.py` — Unit tests for idempotent substring-safe OCR patching
 - `pipeline/games/arthurian/`
   - `profile.py` — 3-column *Tales of the Arthurian Knights* OCR prompt & paths
   - `parse_tales.py` — Arthurian Book of Tales parser emitting `meta.gameId = "arthurian"`
@@ -19,7 +21,7 @@ This directory contains a modular 3-stage local Python pipeline that extracts pa
   - `fetch_tts.py` — TTS mod `pglist` tile downloader (`data/scheherazade/entries/`)
   - `ocr_tts.py` — Batched Gemini Vision sheet builder & per-entry OCR runner (`data/scheherazade/ocr/entry_*.json`)
   - `profile.py` — 2-column *Tales of the Arabian Nights (Z-Man 2009)* OCR prompt, `book_page_offset=0`, and paths
-  - `parse_tales.py` — Arabian Nights parser (`174`–`2600`) emitting `meta.gameId = "arabian"` from `page_*.json` or `entry_*.json` (plus `--matrices-json` for `dataset.extras`)
+  - `parse_tales.py` — Arabian Nights parser (`174`–`2600`) emitting `meta.gameId = "arabian"` from `page_*.json` or `entry_*.json` (auto-attaches adjacent `matrices.json` into `dataset.extras` when present)
   - `parse_encounters.py` — Zero-OCR vector PDF extractor for Encounter & Adjective Tables (`1–121`)
   - `parse_matrices.py` — Zero-OCR vector PDF extractor for Reaction Matrices (`A–O`, ignoring Italian text)
   - `test_parse_tales.py` — Parser, Places of Power, TTS `pglist`, and batch-split unit tests
@@ -95,9 +97,16 @@ uv run python pipeline/games/scheherazade/parse_encounters.py --pdf data/scheher
 # 2. Extract Reaction Matrices (A-O) and merge into apps/scheherazade/public/matrices.json
 uv run python pipeline/games/scheherazade/parse_matrices.py --pdf data/scheherazade/ReactionMatrices.pdf
 
-# 3. Compile tales.json with Encounter Tables & Reaction Matrices embedded under dataset.extras
-uv run python pipeline/games/scheherazade/parse_tales.py --matrices-json apps/scheherazade/public/matrices.json
+# 3. Compile tales.json (automatically embeds apps/scheherazade/public/matrices.json if present)
+uv run python pipeline/games/scheherazade/parse_tales.py
 ```
+
+## Repeatable OCR Patches (`ocr_patches.json`) & R2 Sync
+
+Instead of hand-editing `data/<game>/ocr/page_*.json` or generated `tales.json`, encode text corrections in local `data/<game>/ocr_patches.json` (gitignored, keyed by page number with `{ "old", "new", "note" }` rules).
+
+- Both `arthurian/parse_tales.py` and `scheherazade/parse_tales.py` automatically load `<ocr-dir>/../ocr_patches.json` (or `--patches-file <path>`) and log `ocrPatches` counts (`applied`, `alreadyApplied`, `unmatched`) in `parse_report.json`.
+- Pass `--upload` to either `parse_tales.py` — or run `npm run upload:codex` (plus `npm run setup:hooks` for automatic `--if-changed` post-commit uploads) — to sync updated local `tales.json` bundles to Private R2.
 
 ## Running Tests
 

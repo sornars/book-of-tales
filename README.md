@@ -9,14 +9,20 @@ A monorepo of mobile-first Progressive Web App (PWA) companions for Book of Tale
 | `apps/futureking` | *Tales of the Arthurian Knights* | `https://futureking.sornars.com` | Active |
 | `apps/scheherazade` | *Tales of the Arabian Nights* (Z-Man 2009) | `https://scheherazade.sornars.com` | Active |
 
-## Features (`@book-of-tales/core` + `apps/futureking`)
+## Features
 
-- **Instant Entry Lookup**: Jump directly to any numbered tale (`1000`–`3999`) or `Epilogue`, or search by keyword.
-- **Clickable Cross-References**: Every choice card and inline `(NNNN)` reference navigates directly to the target entry with Back / Forward history.
-- **Spoiler-Protected Outcomes**: Skill checks and inline decisions below the wavy divider stay collapsed until you tap to reveal them after rolling.
-- **Table Context & Skill Check Roller**: Track `Current Age` and `Location #` to resolve dynamic targets (`N + Location #`, `N + Current Age #`) and roll `1d6` or input physical die rolls without spoiling the opposite outcome.
-- **Table-Friendly Codex UI**: Choose between **Parchment** (light) and **Candlelight** (dark) themes, adjust reading font size (`A-` / `A` / `A+`), and bookmark key passages with colored ribbons and notes.
-- **Offline PWA & Local IndexedDB Storage**: Installs on mobile or desktop and imports your personal `tales.json` strictly on-device in browser **IndexedDB**.
+- **Instant Entry Lookup**: Jump directly to any numbered entry (`1000`–`3999` / `Epilogue` in Future King; paragraphs `174`–`2600` in Scheherazade), or search by keyword.
+- **Clickable Cross-References**: Every choice card, Places of Power outcome, and inline reference navigates directly to the target entry with Back / Forward history.
+- **Spoiler-Protected Outcomes**: Skill checks and inline decisions stay collapsed until you roll or tap to reveal them.
+- **Table Context, Encounter Tables & Dice Rollers**:
+  - *Future King*: Track `Current Age` and `Location #` to resolve dynamic targets (`N + Location #`, `N + Current Age #`) and roll `1d6` or input physical die rolls.
+  - *Scheherazade*: Spoiler-free Start Folio, Encounter Tables (`1–121`) → Reaction Matrices (`A–O`) resolver, Destiny Die (`- / 0 / +`) paragraph shifter, and inline `1d6`/`2d6`/Destiny Die rollers.
+  - Both apps group table assist helpers under **Table & Reader Settings → Dice & Table Rollers** so individual rollers can be toggled off when rolling physical dice.
+- **Table-Friendly Codex UI**: Light/dark themes (`Parchment` / `Candlelight` or `Starlit`), adjustable reading font size (`A-` / `A` / `A+`), keep-screen-awake lock, and colored ribbon bookmarks with notes.
+- **Offline PWA, In-App Updates & Private R2 Codex Sync**:
+  - Installs on mobile or desktop and keeps your personal `tales.json` strictly on-device in browser **IndexedDB**.
+  - Checks `version.json` and the Service Worker (`updateViaCache: 'none'`) on foreground resume and via **Settings → App Updates** (including a cache-safe **Reload** recovery option).
+  - Supports passphrase-protected sync from your own private Cloudflare R2 bucket via `/api/codex` and `/api/codex/meta`, surfacing a one-tap **Codex Update Available** banner when a newer bundle is uploaded.
 
 ## Quick Start (Web App)
 
@@ -36,6 +42,8 @@ npm run dev
 - `npm run build` — Typecheck and build all production PWAs (`apps/*/dist`)
 - `npm run preview:futureking` — Preview the Future King production build locally
 - `npm run preview:scheherazade` — Preview the Scheherazade production build locally
+- `npm run upload:codex` — Validate and upload local `tales.json` bundles (and `meta.json`) to Private R2 (`--if-changed`, `--dry-run`, or app filter supported)
+- `npm run setup:hooks` — Configure Git `core.hooksPath` to `.githooks` for non-fatal post-commit R2 uploads when local `tales.json` changes
 
 ## Generating `tales.json` Locally
 
@@ -62,15 +70,22 @@ Production builds automatically exclude any local `apps/*/public/tales.json` and
 2. **DNS Setup (one-time per subdomain, works with external DNS like Fastmail)**:
    - In Cloudflare (**Workers & Pages** → project → **Custom domains**), add `futureking.sornars.com` on `futureking` and `scheherazade.sornars.com` on `scheherazade`.
    - At your DNS provider (e.g., Fastmail DNS), keep your existing nameservers and add `CNAME` records (`futureking.sornars.com` → `futureking.pages.dev`, `scheherazade.sornars.com` → `scheherazade.pages.dev`).
-3. **Importing Your Codex on Any Device**:
-   - Open `https://futureking.sornars.com` or `https://scheherazade.sornars.com`, tap the codex pill (`Sample Codex`) in the header, and select your local `tales.json`.
+3. **Importing or Syncing Your Codex on Any Device**:
+   - **Local File Import**: Open `https://futureking.sornars.com` or `https://scheherazade.sornars.com`, tap the codex pill in the header, and select your local `tales.json`.
+   - **Private R2 Domain Sync (Optional)**:
+     1. Create a private Cloudflare R2 bucket named `book-of-tales-codex` (public access off).
+     2. In both Cloudflare Pages projects (`futureking` and `scheherazade`), bind R2 `CODEX_BUCKET` → `book-of-tales-codex` and add Secret `CODEX_SYNC_KEY` → your chosen passphrase. Pages Functions at `apps/*/functions/api/codex.ts` and `apps/*/functions/api/codex/meta.ts` authenticate requests via Bearer token against `CODEX_SYNC_KEY` with `Cache-Control: private, no-store`.
+     3. Run `npx wrangler login` locally once, then run `npm run upload:codex` (and optionally `npm run setup:hooks` so [.githooks/post-commit](.githooks/post-commit) auto-uploads changed local `tales.json` files after commits).
+     4. Enter your passphrase once in **Book of Tales Codex → Domain Sync (Private R2)** on each device to unlock automatic update checks and one-tap syncing.
 
 ## Repository Structure
 
-- `packages/codex-core/` — Shared React + TypeScript reader shell, lookup/history/bookmarks, IndexedDB storage, and Vite PWA helper
-- `apps/futureking/` — *Tales of the Arthurian Knights* companion PWA (`futureking.sornars.com`)
-- `apps/scheherazade/` — *Tales of the Arabian Nights (Z-Man 2009)* companion PWA (`scheherazade.sornars.com`)
+- `packages/codex-core/` — Shared React + TypeScript reader shell, lookup/history/bookmarks, IndexedDB storage, R2 sync handler/banner, PWA updater, and Vite PWA helper
+- `apps/futureking/` — *Tales of the Arthurian Knights* companion PWA (`futureking.sornars.com`) and Pages Functions
+- `apps/scheherazade/` — *Tales of the Arabian Nights (Z-Man 2009)* companion PWA (`scheherazade.sornars.com`) and Pages Functions
 - `pipeline/` — Modular local Python extraction (`pipeline/core/`) and game-specific parsers (`pipeline/games/<game>/`)
-- `data/` — Gitignored local workspace (`data/futureking/`, `data/scheherazade/`, etc.) for source PDFs, extracted pages, OCR JSONs, and parse reports
+- `scripts/` — Local developer tooling (`scripts/upload-codex.mjs` for private R2 codex uploads)
+- `.githooks/` — Opt-in Git hooks (`.githooks/post-commit` for `--if-changed` codex uploads)
+- `data/` — Gitignored local workspace (`data/futureking/`, `data/scheherazade/`, etc.) for source PDFs, extracted pages, OCR JSONs, `ocr_patches.json`, and parse reports
 
 See [ROADMAP.md](ROADMAP.md) for the multi-game roadmap (including Reaction Matrices / Encounter Tables in Phase 3).

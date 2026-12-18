@@ -1,13 +1,13 @@
-export const SPEECH_RATE_PRESETS = [0.85, 1, 1.15, 1.3] as const;
+export const SPEECH_RATE_PRESETS = [0.85, 1, 1.25, 1.5, 1.75, 2] as const;
 
 const MIN_SPEECH_RATE = 0.75;
-const MAX_SPEECH_RATE = 1.5;
+const MAX_SPEECH_RATE = 2;
 
 const NAV_BRACKET_RE = /^(?:go\s+to|turn\s+to|see)\b/i;
 const REWARD_TOKEN_RE = /\b(?:D\d+|S\d+|W[+-]?\d+)\b/i;
 
 /**
- * Clamps a speech playback rate to `[0.75, 1.5]`, falling back to `1` for invalid values.
+ * Clamps a speech playback rate to `[0.75, 2]`, falling back to `1` for invalid values.
  */
 export function clampSpeechRate(rate: number): number {
   if (!Number.isFinite(rate)) {

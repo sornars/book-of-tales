@@ -487,7 +487,7 @@ export function SettingsModal({
                     <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
                       Playback Speed
                     </span>
-                    <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Narration playback speed">
+                    <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Narration playback speed">
                       {SPEECH_RATE_PRESETS.map((preset) => {
                         const active = Math.abs(speech.rate - preset) < 0.01;
                         return (

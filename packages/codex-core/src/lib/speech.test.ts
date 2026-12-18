@@ -9,10 +9,11 @@ import {
 } from './speech';
 
 describe('speech text & voice helpers', () => {
-  it('clamps playback rate safely to [0.75, 1.5]', () => {
+  it('clamps playback rate safely to [0.75, 2]', () => {
     expect(clampSpeechRate(1)).toBe(1);
     expect(clampSpeechRate(0.2)).toBe(0.75);
-    expect(clampSpeechRate(2.5)).toBe(1.5);
+    expect(clampSpeechRate(2)).toBe(2);
+    expect(clampSpeechRate(2.5)).toBe(2);
     expect(clampSpeechRate(Number.NaN)).toBe(1);
   });
 

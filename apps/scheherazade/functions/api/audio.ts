@@ -6,7 +6,7 @@ import {
 export const onRequestPost = (context: AudioFunctionContext) =>
   handleAudioRequest(context, {
     gameSlug: 'scheherazade',
-    voiceName: 'Vindemiatrix',
+    voiceName: 'Sulafat',
     stylePrompt:
       'Read this Arabian Nights tale aloud in a warm, captivating, measured fireside storyteller voice, rich and evocative:',
   });

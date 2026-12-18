@@ -41,7 +41,7 @@ Roadmap for evolving `Future King` into the **`book-of-tales`** monorepo support
 - [x] **Tabletop & Mobile Polish**: Spoiler-free Scheherazade Start Folio (`ArabianHomeView.tsx`), Places of Power Choice Cards with centered Destiny Die glyphs, grouped parent/child **Dice & Table Rollers** settings (`assistOptions.ts`), and compact mobile lookup placeholders.
 
 ### [x] Phase 5 — Read-Aloud Narration (TTS) *(Completed)*
-- [x] **Lazy Gemini TTS + R2 Cache (`packages/codex-core/src/cloudflare/audioHandler.ts`)**: Generates narration audio once on demand (`Charon` for Future King, `Vindemiatrix` for Scheherazade via `gemini-2.5-flash-preview-tts`), caches WAV files privately in R2 behind Bearer auth (`/api/audio`), and serves replays at \$0 egress.
+- [x] **Lazy Gemini TTS + R2 Cache (`packages/codex-core/src/cloudflare/audioHandler.ts`)**: Generates narration audio once on demand (`Charon` for Future King, `Sulafat` for Scheherazade via `gemini-2.5-flash-preview-tts`), caches WAV files privately in R2 behind Bearer auth (`/api/audio`), and serves replays at \$0 egress.
 - [x] **Spoiler-Safe Narration UI (`useSpeechReader.ts`, `TaleBanner.tsx`, `TaleView.tsx`, `OutcomeAccordion.tsx`, `SettingsModal.tsx`)**: Header speaker button + inline playback bar (narrative/choices/prompt only, never collapsed outcomes), per-outcome **Listen** buttons inside expanded cards, live speed controls (`0.85×–2×`), and automatic offline Web Speech API fallback.
 
 ---

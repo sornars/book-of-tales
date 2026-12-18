@@ -8,13 +8,16 @@ import {
   Smartphone,
   Sun,
   Type,
+  Volume2,
   X,
   Zap,
 } from 'lucide-react';
 import { useCodexConfig } from '../context/CodexConfigContext';
 import { useModalBehavior } from '../hooks/useModalBehavior';
 import type { PwaUpdaterState, PwaUpdateStatus } from '../hooks/usePwaUpdater';
+import type { SpeechReaderState } from '../hooks/useSpeechReader';
 import { isAssistFeatureEnabled, type AssistOptionsState } from '../lib/assistOptions';
+import { SPEECH_RATE_PRESETS } from '../lib/speech';
 import type { CodexOrigin } from '../lib/talesLoader';
 import type { FontScale, ResolvedTheme, TalesDataset, ThemeMode } from '../types/tale';
 
@@ -40,6 +43,7 @@ interface SettingsModalProps {
   codexOrigin: CodexOrigin;
   onOpenCodexManager: () => void;
   pwaUpdate: PwaUpdaterState;
+  speech?: SpeechReaderState;
 }
 
 const THEME_OPTIONS: Array<{
@@ -120,6 +124,7 @@ export function SettingsModal({
   codexOrigin,
   onOpenCodexManager,
   pwaUpdate,
+  speech,
 }: SettingsModalProps) {
   const {
     autoJumpMode,
@@ -390,6 +395,160 @@ export function SettingsModal({
               />
             </div>
           </section>
+
+          {/* Read-Aloud Narration (TTS) */}
+          {speech?.supported && (
+            <section
+              className="space-y-3 rounded-xl border p-3.5"
+              style={{
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: 'var(--border-subtle)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <Volume2 className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+                    <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                      Read-Aloud Narration
+                    </p>
+                  </div>
+                  <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
+                    {speech.cloudConnected
+                      ? 'Uses Gemini TTS (cached in R2) when online, with offline device fallback.'
+                      : speech.deviceSpeechSupported
+                        ? 'Uses your device voices offline. Connect Domain Sync for Gemini narration.'
+                        : 'Listen to passages and revealed outcomes aloud.'}
+                  </p>
+                </div>
+                <SettingSwitch
+                  checked={speech.enabled}
+                  onToggle={() => speech.setEnabled(!speech.enabled)}
+                  label="Read-Aloud Narration"
+                />
+              </div>
+
+              {speech.enabled && (
+                <div className="space-y-3 border-t pt-3" style={{ borderColor: 'var(--border-subtle)' }}>
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                      Narrator Engine
+                    </span>
+                    <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Narration engine">
+                      <button
+                        type="button"
+                        aria-pressed={speech.engine === 'auto'}
+                        onClick={() => speech.setEngine('auto')}
+                        className="flex min-h-9 items-center justify-center rounded-xl border px-2.5 text-xs font-semibold transition-colors"
+                        style={{
+                          backgroundColor:
+                            speech.engine === 'auto'
+                              ? 'var(--accent-gold-soft)'
+                              : 'var(--bg-surface)',
+                          borderColor:
+                            speech.engine === 'auto'
+                              ? 'var(--accent-gold)'
+                              : 'var(--border-subtle)',
+                          color:
+                            speech.engine === 'auto'
+                              ? 'var(--accent-primary)'
+                              : 'var(--text-primary)',
+                        }}
+                      >
+                        Cloud Narrator
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={speech.engine === 'device'}
+                        disabled={!speech.deviceSpeechSupported}
+                        onClick={() => speech.setEngine('device')}
+                        className="flex min-h-9 items-center justify-center rounded-xl border px-2.5 text-xs font-semibold transition-colors disabled:opacity-45"
+                        style={{
+                          backgroundColor:
+                            speech.engine === 'device'
+                              ? 'var(--accent-gold-soft)'
+                              : 'var(--bg-surface)',
+                          borderColor:
+                            speech.engine === 'device'
+                              ? 'var(--accent-gold)'
+                              : 'var(--border-subtle)',
+                          color:
+                            speech.engine === 'device'
+                              ? 'var(--accent-primary)'
+                              : 'var(--text-primary)',
+                        }}
+                      >
+                        Device Voice
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                      Playback Speed
+                    </span>
+                    <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Narration playback speed">
+                      {SPEECH_RATE_PRESETS.map((preset) => {
+                        const active = Math.abs(speech.rate - preset) < 0.01;
+                        return (
+                          <button
+                            key={preset}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => speech.setRate(preset)}
+                            className="flex min-h-9 items-center justify-center rounded-xl border px-2 text-xs font-semibold tabular-nums transition-colors"
+                            style={{
+                              backgroundColor: active
+                                ? 'var(--accent-gold-soft)'
+                                : 'var(--bg-surface)',
+                              borderColor: active
+                                ? 'var(--accent-gold)'
+                                : 'var(--border-subtle)',
+                              color: active
+                                ? 'var(--accent-primary)'
+                                : 'var(--text-primary)',
+                            }}
+                          >
+                            {preset}×
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {speech.voices.length > 0 && (
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="tts-device-voice-select"
+                        className="block text-[11px] font-bold uppercase tracking-wider"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        Device Fallback Voice
+                      </label>
+                      <select
+                        id="tts-device-voice-select"
+                        value={speech.voiceUri}
+                        onChange={(e) => speech.setVoiceUri(e.target.value)}
+                        className="min-h-9 w-full rounded-xl border px-2.5 py-1.5 text-xs outline-none"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--border-subtle)',
+                          color: 'var(--text-primary)',
+                        }}
+                      >
+                        <option value="">System Default (Auto)</option>
+                        {speech.voices.map((voice) => (
+                          <option key={voice.voiceURI} value={voice.voiceURI}>
+                            {voice.name} ({voice.lang})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
 
           {/* Codex Manager shortcut */}
           <section

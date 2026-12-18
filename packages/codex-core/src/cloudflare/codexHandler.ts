@@ -6,6 +6,11 @@ export interface CodexR2ObjectBody {
 
 export interface CodexR2Bucket {
   get(key: string): Promise<CodexR2ObjectBody | null>;
+  put?(
+    key: string,
+    value: ArrayBuffer | Uint8Array | string,
+    options?: { httpMetadata?: { contentType?: string } },
+  ): Promise<unknown>;
 }
 
 export interface CodexFunctionEnv {
@@ -34,7 +39,7 @@ function jsonError(status: number, error: string, extraHeaders: Record<string, s
   });
 }
 
-async function constantTimeBearerMatch(provided: string, expected: string): Promise<boolean> {
+export async function constantTimeBearerMatch(provided: string, expected: string): Promise<boolean> {
   const encoder = new TextEncoder();
   const [digestA, digestB] = await Promise.all([
     crypto.subtle.digest('SHA-256', encoder.encode(provided)),
@@ -49,7 +54,7 @@ async function constantTimeBearerMatch(provided: string, expected: string): Prom
   return diff === 0;
 }
 
-function extractBearerToken(request: Request): string | null {
+export function extractBearerToken(request: Request): string | null {
   const auth = request.headers.get('Authorization');
   if (!auth) return null;
   const match = /^Bearer\s+(.+)$/i.exec(auth.trim());

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useCodexConfig } from '../context/CodexConfigContext';
 import type { RibbonColor, TaleEntry } from '../types/tale';
 import { SilkRibbonBookmark } from './CodexOrnaments';
@@ -7,6 +8,7 @@ interface TaleBannerProps {
   isBookmarked: boolean;
   bookmarkColor?: RibbonColor;
   onToggleBookmark: () => void;
+  speechButton?: ReactNode;
 }
 
 export function TaleBanner({
@@ -14,6 +16,7 @@ export function TaleBanner({
   isBookmarked,
   bookmarkColor = 'crimson',
   onToggleBookmark,
+  speechButton,
 }: TaleBannerProps) {
   const { formatEntryLabel, pageLabelPrefix = 'Folio p.' } = useCodexConfig();
   const rawLabel = formatEntryLabel(entry.id);
@@ -21,7 +24,9 @@ export function TaleBanner({
 
   return (
     <div className="relative flex items-start justify-between gap-2 pb-1">
-      <div className="w-8 shrink-0" aria-hidden="true" />
+      <div className="flex w-8 shrink-0 items-start justify-start pt-0.5">
+        {speechButton}
+      </div>
 
       <div className="min-w-0 flex-1 pt-1 text-center">
         <div className="flex items-center justify-center gap-2.5">

@@ -4,6 +4,7 @@ import { useCodexSync } from '../hooks/useCodexSync';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { usePwaUpdater } from '../hooks/usePwaUpdater';
 import { useResolvedTheme } from '../hooks/useResolvedTheme';
+import { useSpeechReader } from '../hooks/useSpeechReader';
 import { useWakeLock } from '../hooks/useWakeLock';
 import {
   isAssistFeatureEnabled,
@@ -380,6 +381,12 @@ export function CodexApp({ config }: CodexAppProps) {
     onSynced: handleCodexImported,
   });
 
+  const speech = useSpeechReader({
+    storagePrefix,
+    syncKey: codexSync.syncKey,
+    resetKey: activeId,
+  });
+
   const handleCodexCleared = useCallback(() => {
     loadCodexWithOrigin(codexLoadOptions).then(({ dataset: loaded, origin }) => {
       setDataset(loaded);
@@ -467,6 +474,7 @@ export function CodexApp({ config }: CodexAppProps) {
             onBack={goBack}
             onOpenCodexManager={() => setCodexModalOpen(true)}
             onGoHome={config.renderHomeView ? goHome : undefined}
+            speech={speech}
           />
         )}
       </main>
@@ -493,6 +501,7 @@ export function CodexApp({ config }: CodexAppProps) {
         codexOrigin={codexOrigin}
         onOpenCodexManager={() => setCodexModalOpen(true)}
         pwaUpdate={pwaUpdate}
+        speech={speech}
       />
 
       <CodexManagerModal

@@ -1,9 +1,12 @@
-import { ArrowLeft, ChevronRight, FileUp } from 'lucide-react';
+import { ArrowLeft, ChevronRight, FileUp, Loader2, Pause, Play, Square, Volume2 } from 'lucide-react';
+import { useMemo } from 'react';
 import { useCodexConfig } from '../context/CodexConfigContext';
+import type { SpeechReaderState } from '../hooks/useSpeechReader';
 import {
   extractLeadingHeading,
   extractMatchedChoiceOutcomes,
 } from '../lib/paragraphBlocks';
+import { SPEECH_RATE_PRESETS, buildEntrySpeechChunks } from '../lib/speech';
 import { findNearestEntries } from '../lib/talesLoader';
 import type { FontScale, RibbonColor, TaleEntry, TalesDataset } from '../types/tale';
 import { CornerFiligree as DefaultCornerFiligree, WavyInkDivider } from './CodexOrnaments';
@@ -31,6 +34,7 @@ interface TaleViewProps {
   onBack: () => void;
   onOpenCodexManager?: () => void;
   onGoHome?: () => void;
+  speech?: SpeechReaderState;
 }
 
 const PROSE_SCALE_CLASSES: Record<FontScale, string> = {
@@ -57,6 +61,7 @@ export function TaleView({
   onBack,
   onOpenCodexManager,
   onGoHome,
+  speech,
 }: TaleViewProps) {
   const {
     defaultEntryId,
@@ -69,6 +74,36 @@ export function TaleView({
   const CornerFiligree = ornaments?.CornerFiligree ?? DefaultCornerFiligree;
   const SectionDivider = ornaments?.SectionDivider ?? WavyInkDivider;
   const proseSizeClass = PROSE_SCALE_CLASSES[fontScale];
+
+  const { title: effectiveTitle, bodyParagraphs } = useMemo(
+    () =>
+      entry
+        ? extractLeadingHeading(entry.paragraphs, entry.title)
+        : { title: undefined, bodyParagraphs: [] as string[] },
+    [entry],
+  );
+  const matchedChoices = useMemo(
+    () =>
+      entry
+        ? extractMatchedChoiceOutcomes(bodyParagraphs, entry.outcomes)
+        : null,
+    [bodyParagraphs, entry],
+  );
+  const entrySpeechChunks = useMemo(
+    () =>
+      entry
+        ? buildEntrySpeechChunks({
+            title: effectiveTitle,
+            condition: entry.condition,
+            paragraphs: matchedChoices
+              ? matchedChoices.narrativeParagraphs
+              : bodyParagraphs,
+            choices: entry.choices,
+            skillPrompt: entry.skillPrompt,
+          })
+        : [],
+    [bodyParagraphs, effectiveTitle, entry, matchedChoices],
+  );
 
   if (!entry) {
     const nearest = findNearestEntries(dataset, requestedId, 4, normalizeEntryId);
@@ -187,13 +222,69 @@ export function TaleView({
     );
   }
 
-  const { title: effectiveTitle, bodyParagraphs } = extractLeadingHeading(
-    entry.paragraphs,
-    entry.title,
-  );
-  const matchedChoices = extractMatchedChoiceOutcomes(bodyParagraphs, entry.outcomes);
   const bannerEntry =
     effectiveTitle !== entry.title ? { ...entry, title: effectiveTitle } : entry;
+
+  const entrySpeechId = `entry:${entry.id}`;
+  const canReadEntry = Boolean(
+    speech?.enabled && speech.supported && entrySpeechChunks.length > 0,
+  );
+  const isEntrySpeechActive = Boolean(
+    speech && speech.activeSourceId === entrySpeechId && speech.status !== 'idle',
+  );
+
+  const cycleSpeechRate = () => {
+    if (!speech) return;
+    const currentIdx = SPEECH_RATE_PRESETS.findIndex(
+      (preset) => Math.abs(preset - speech.rate) < 0.01,
+    );
+    const nextIdx =
+      currentIdx >= 0 ? (currentIdx + 1) % SPEECH_RATE_PRESETS.length : 1;
+    speech.setRate(SPEECH_RATE_PRESETS[nextIdx]);
+  };
+
+  const speechButton = canReadEntry ? (
+    <button
+      type="button"
+      onClick={() => speech?.toggleSpeak(entrySpeechId, entrySpeechChunks)}
+      aria-label={
+        isEntrySpeechActive && speech?.status === 'speaking'
+          ? 'Pause read-aloud narration'
+          : isEntrySpeechActive && speech?.status === 'paused'
+            ? 'Resume read-aloud narration'
+            : isEntrySpeechActive && speech?.status === 'loading'
+              ? 'Cancel loading narration'
+              : 'Read passage aloud'
+      }
+      title={
+        isEntrySpeechActive && speech?.status === 'speaking'
+          ? 'Pause narration'
+          : isEntrySpeechActive && speech?.status === 'paused'
+            ? 'Resume narration'
+            : 'Read passage aloud'
+      }
+      className="inline-flex h-8 w-8 items-center justify-center rounded-full border transition-colors hover:opacity-90"
+      style={{
+        backgroundColor: isEntrySpeechActive
+          ? 'var(--accent-gold-soft)'
+          : 'var(--bg-elevated)',
+        borderColor: isEntrySpeechActive
+          ? 'var(--accent-gold)'
+          : 'var(--border-subtle)',
+        color: isEntrySpeechActive ? 'var(--accent-primary)' : 'var(--text-secondary)',
+      }}
+    >
+      {isEntrySpeechActive && speech?.status === 'loading' ? (
+        <Loader2 className="h-4 w-4 animate-spin" />
+      ) : isEntrySpeechActive && speech?.status === 'speaking' ? (
+        <Pause className="h-4 w-4" />
+      ) : isEntrySpeechActive && speech?.status === 'paused' ? (
+        <Play className="h-4 w-4" />
+      ) : (
+        <Volume2 className="h-4 w-4" />
+      )}
+    </button>
+  ) : undefined;
 
   return (
     <article className="space-y-4">
@@ -228,7 +319,84 @@ export function TaleView({
           isBookmarked={isBookmarked}
           bookmarkColor={bookmarkColor}
           onToggleBookmark={onToggleBookmark}
+          speechButton={speechButton}
         />
+
+        {canReadEntry && isEntrySpeechActive && speech && (
+          <div
+            className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--accent-gold)',
+            }}
+          >
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => speech.toggleSpeak(entrySpeechId, entrySpeechChunks)}
+                className="inline-flex h-7 items-center gap-1 rounded-md border px-2 font-semibold transition-opacity hover:opacity-90"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--accent-primary)',
+                }}
+              >
+                {speech.status === 'loading' ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Loading</span>
+                  </>
+                ) : speech.status === 'speaking' ? (
+                  <>
+                    <Pause className="h-3.5 w-3.5" />
+                    <span>Pause</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-3.5 w-3.5" />
+                    <span>Resume</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={speech.stop}
+                aria-label="Stop narration"
+                className="inline-flex h-7 items-center gap-1 rounded-md border px-2 font-medium transition-opacity hover:opacity-90"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                <Square className="h-3 w-3" />
+                <span>Stop</span>
+              </button>
+              <span className="font-medium" style={{ color: 'var(--text-muted)' }}>
+                {speech.status === 'loading'
+                  ? 'Generating narration…'
+                  : speech.status === 'paused'
+                    ? 'Paused'
+                    : speech.activeEngine === 'cloud'
+                      ? 'Cloud Narrator'
+                      : 'Device Voice'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={cycleSpeechRate}
+              title="Cycle narration speed"
+              className="inline-flex h-7 items-center rounded-md border px-2 font-mono text-[11px] font-bold transition-opacity hover:opacity-90"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--accent-primary)',
+              }}
+            >
+              {speech.rate}×
+            </button>
+          </div>
+        )}
 
         {entry.condition && (
           <aside
@@ -372,6 +540,7 @@ export function TaleView({
               proseSizeClass={proseSizeClass}
               choicePrompt={matchedChoices?.choicePrompt}
               choiceMetaByOutcomeId={matchedChoices?.choiceMetaByOutcomeId}
+              speech={speech}
             />
           </div>
         )}

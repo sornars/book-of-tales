@@ -75,8 +75,9 @@ Production builds automatically exclude any local `apps/*/public/tales.json` and
    - **Private R2 Domain Sync (Optional)**:
      1. Create a private Cloudflare R2 bucket named `book-of-tales-codex` (public access off).
      2. In both Cloudflare Pages projects (`futureking` and `scheherazade`), bind R2 `CODEX_BUCKET` → `book-of-tales-codex` and add Secret `CODEX_SYNC_KEY` → your chosen passphrase. Pages Functions at `apps/*/functions/api/codex.ts` and `apps/*/functions/api/codex/meta.ts` authenticate requests via Bearer token against `CODEX_SYNC_KEY` with `Cache-Control: private, no-store`.
-     3. Run `npx wrangler login` locally once, then run `npm run upload:codex` (and optionally `npm run setup:hooks` so [.githooks/post-commit](.githooks/post-commit) auto-uploads changed local `tales.json` files after commits).
-     4. Enter your passphrase once in **Book of Tales Codex → Domain Sync (Private R2)** on each device to unlock automatic update checks and one-tap syncing.
+     3. *(Optional, for Read-Aloud Cloud Narration)* Also add Secret `GEMINI_API_KEY` on both Pages projects so `apps/*/functions/api/audio.ts` can lazily generate and cache Gemini TTS narration (`Charon` / `Vindemiatrix`) into R2 on first listen, with automatic offline Web Speech fallback.
+     4. Run `npx wrangler login` locally once, then run `npm run upload:codex` (and optionally `npm run setup:hooks` so [.githooks/post-commit](.githooks/post-commit) auto-uploads changed local `tales.json` files after commits).
+     5. Enter your passphrase once in **Book of Tales Codex → Domain Sync (Private R2)** on each device to unlock automatic update checks, one-tap syncing, and Cloud Narration.
 
 ## Repository Structure
 

@@ -3,11 +3,18 @@ import {
   ChevronUp,
   Eye,
   EyeOff,
+  Loader2,
+  Pause,
+  Play,
   ShieldAlert,
+  Square,
+  Volume2,
 } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import { useCodexConfig } from '../context/CodexConfigContext';
+import type { SpeechReaderState } from '../hooks/useSpeechReader';
 import type { MatchedChoiceMeta } from '../lib/paragraphBlocks';
+import { buildOutcomeSpeechChunks } from '../lib/speech';
 import type { TaleOutcome } from '../types/tale';
 import { RewardPills } from './RewardPills';
 import { RichParagraphList } from './RichParagraphList';
@@ -25,6 +32,7 @@ interface OutcomeAccordionProps {
   proseSizeClass: string;
   choicePrompt?: string | null;
   choiceMetaByOutcomeId?: Record<string, MatchedChoiceMeta>;
+  speech?: SpeechReaderState;
 }
 
 export function OutcomeAccordion({
@@ -38,6 +46,7 @@ export function OutcomeAccordion({
   proseSizeClass,
   choicePrompt,
   choiceMetaByOutcomeId,
+  speech,
 }: OutcomeAccordionProps) {
   const { tableAssist } = useCodexConfig();
   const [openIds, setOpenIds] = useState<Record<string, boolean>>({});
@@ -72,11 +81,16 @@ export function OutcomeAccordion({
     setOpenIds((prev) => ({ ...prev, [id]: willOpen }));
     if (willOpen) {
       scrollOutcomeIntoView(id);
+    } else if (speech?.activeSourceId === `outcome:${entryId}:${id}`) {
+      speech.stop();
     }
   };
 
   const hideAll = () => {
     setOpenIds({});
+    if (speech?.activeSourceId?.startsWith(`outcome:${entryId}:`)) {
+      speech.stop();
+    }
   };
 
   const revealAll = () => {
@@ -274,29 +288,107 @@ export function OutcomeAccordion({
                 </div>
               </button>
 
-              {isOpen && (
-                <div
-                  className="space-y-3 border-t px-4 py-3.5"
-                  style={{ borderColor: 'var(--border-subtle)' }}
-                >
-                  <RichParagraphList
-                    paragraphs={outcome.body}
-                    availableIds={availableIds}
-                    onNavigate={onNavigate}
-                    proseSizeClass={proseSizeClass}
-                    showComputedRewards={computedExtrasEnabled}
-                    allowInlineRoll={inlineRollEnabled}
-                  />
+              {isOpen && (() => {
+                const outcomeSpeechId = `outcome:${entryId}:${outcome.id}`;
+                const outcomeSpeechChunks =
+                  speech?.enabled && speech.supported && outcome.body.length > 0
+                    ? buildOutcomeSpeechChunks(outcome)
+                    : [];
+                const canListen = outcomeSpeechChunks.length > 0 && Boolean(speech);
+                const isOutcomeSpeechActive = Boolean(
+                  speech &&
+                    speech.activeSourceId === outcomeSpeechId &&
+                    speech.status !== 'idle',
+                );
 
-                  <RewardPills
-                    rewards={outcome.rewards}
-                    showComputed={computedExtrasEnabled}
-                    availableIds={availableIds}
-                    onNavigate={onNavigate}
-                    className="pt-1"
-                  />
-                </div>
-              )}
+                return (
+                  <div
+                    className="space-y-3 border-t px-4 py-3.5"
+                    style={{ borderColor: 'var(--border-subtle)' }}
+                  >
+                    {canListen && speech && (
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              speech.toggleSpeak(outcomeSpeechId, outcomeSpeechChunks)
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-opacity hover:opacity-90"
+                            style={{
+                              backgroundColor: isOutcomeSpeechActive
+                                ? 'var(--accent-gold-soft)'
+                                : 'var(--bg-elevated)',
+                              borderColor: isOutcomeSpeechActive
+                                ? 'var(--accent-gold)'
+                                : 'var(--border-subtle)',
+                              color: isOutcomeSpeechActive
+                                ? 'var(--accent-primary)'
+                                : 'var(--text-secondary)',
+                            }}
+                          >
+                            {isOutcomeSpeechActive && speech.status === 'loading' ? (
+                              <>
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                <span>Generating…</span>
+                              </>
+                            ) : isOutcomeSpeechActive && speech.status === 'speaking' ? (
+                              <>
+                                <Pause className="h-3.5 w-3.5" />
+                                <span>Pause</span>
+                              </>
+                            ) : isOutcomeSpeechActive && speech.status === 'paused' ? (
+                              <>
+                                <Play className="h-3.5 w-3.5" />
+                                <span>Resume</span>
+                              </>
+                            ) : (
+                              <>
+                                <Volume2 className="h-3.5 w-3.5" />
+                                <span>Listen</span>
+                              </>
+                            )}
+                          </button>
+
+                          {isOutcomeSpeechActive && (
+                            <button
+                              type="button"
+                              onClick={speech.stop}
+                              aria-label="Stop outcome narration"
+                              className="inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-medium transition-opacity hover:opacity-90"
+                              style={{
+                                backgroundColor: 'var(--bg-elevated)',
+                                borderColor: 'var(--border-subtle)',
+                                color: 'var(--text-muted)',
+                              }}
+                            >
+                              <Square className="h-3 w-3" />
+                              <span>Stop</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    <RichParagraphList
+                      paragraphs={outcome.body}
+                      availableIds={availableIds}
+                      onNavigate={onNavigate}
+                      proseSizeClass={proseSizeClass}
+                      showComputedRewards={computedExtrasEnabled}
+                      allowInlineRoll={inlineRollEnabled}
+                    />
+
+                    <RewardPills
+                      rewards={outcome.rewards}
+                      showComputed={computedExtrasEnabled}
+                      availableIds={availableIds}
+                      onNavigate={onNavigate}
+                      className="pt-1"
+                    />
+                  </div>
+                );
+              })()}
             </div>
           );
         })}

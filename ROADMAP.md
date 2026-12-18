@@ -40,9 +40,12 @@ Roadmap for evolving `Future King` into the **`book-of-tales`** monorepo support
 - [x] **Repeatable OCR Patch Pipeline**: Idempotent `pipeline/core/ocr_patches.py` applied automatically from local `data/<game>/ocr_patches.json` during parsing, plus auto-discovery of adjacent `matrices.json` and upload validation for `scheherazade`.
 - [x] **Tabletop & Mobile Polish**: Spoiler-free Scheherazade Start Folio (`ArabianHomeView.tsx`), Places of Power Choice Cards with centered Destiny Die glyphs, grouped parent/child **Dice & Table Rollers** settings (`assistOptions.ts`), and compact mobile lookup placeholders.
 
+### [x] Phase 5 — Read-Aloud Narration (TTS) *(Completed)*
+- [x] **Lazy Gemini TTS + R2 Cache (`packages/codex-core/src/cloudflare/audioHandler.ts`)**: Generates narration audio once on demand (`Charon` for Future King, `Vindemiatrix` for Scheherazade via `gemini-2.5-flash-preview-tts`), caches WAV files privately in R2 behind Bearer auth (`/api/audio`), and serves replays at \$0 egress.
+- [x] **Spoiler-Safe Narration UI (`useSpeechReader.ts`, `TaleBanner.tsx`, `TaleView.tsx`, `OutcomeAccordion.tsx`, `SettingsModal.tsx`)**: Header speaker button + inline playback bar (narrative/choices/prompt only, never collapsed outcomes), per-outcome **Listen** buttons inside expanded cards, live speed controls (`0.85×–1.3×`), and automatic offline Web Speech API fallback.
+
 ---
 
 ## Backlog
 - **Knight Sheet & Story Token Tracker (`futureking`)**: Plug into `GameConfig.extraHeaderTools` to track the 12 Skills, Renown, Destiny Points, Statuses, Quests, and Story Tokens.
-- **Read-Aloud Narration (TTS) (`@book-of-tales/core`)**: Spoiler-safe Web Speech API play/pause/stop/speed controls for entries and revealed outcomes.
 - **Character & Status Sheet (`scheherazade`)**: Track Destiny / Story Points, Wealth track, Skills, Statuses, and Treasures alongside outcome highlighting.

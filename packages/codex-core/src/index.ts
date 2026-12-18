@@ -20,6 +20,13 @@ export {
   type PwaUpdaterState,
 } from './hooks/usePwaUpdater';
 export { useResolvedTheme } from './hooks/useResolvedTheme';
+export {
+  useSpeechReader,
+  type ActiveSpeechEngine,
+  type SpeechEnginePreference,
+  type SpeechReaderState,
+  type SpeechStatus,
+} from './hooks/useSpeechReader';
 export { useWakeLock } from './hooks/useWakeLock';
 export {
   clearImportedCodex,
@@ -29,6 +36,16 @@ export {
   type CodexStorageOptions,
 } from './lib/codexStorage';
 export type { CodexSyncStatus, RemoteCodexMeta } from './lib/codexSync';
+export {
+  SPEECH_RATE_PRESETS,
+  buildEntrySpeechChunks,
+  buildOutcomeSpeechChunks,
+  clampSpeechRate,
+  cleanTextForSpeech,
+  pickPreferredVoice,
+  splitIntoSpeechChunks,
+  type EntrySpeechInput,
+} from './lib/speech';
 export {
   defaultNormalizeEntryId,
   findNearestEntries,

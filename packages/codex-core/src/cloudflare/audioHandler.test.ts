@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  detectRunawaySilence,
   handleAudioRequest,
   parseSampleRateFromMime,
   pcmToWav,
@@ -29,6 +30,31 @@ function makeRequest(
   });
 }
 
+function makePcmWindows(
+  sampleRate: number,
+  windowAmplitudes: number[],
+): Uint8Array {
+  const bytes = new Uint8Array(sampleRate * 2 * windowAmplitudes.length);
+  const view = new DataView(bytes.buffer);
+  for (let w = 0; w < windowAmplitudes.length; w += 1) {
+    const amp = windowAmplitudes[w];
+    const start = w * sampleRate * 2;
+    for (let s = 0; s < sampleRate; s += 1) {
+      view.setInt16(start + s * 2, amp, true);
+    }
+  }
+  return bytes;
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
 describe('audioHandler helpers', () => {
   it('sanitizes clip IDs into safe R2 key segments', () => {
     expect(sanitizeClipId('entry:1006')).toBe('entry-1006');
@@ -50,6 +76,17 @@ describe('audioHandler helpers', () => {
     expect(String.fromCharCode(...wav.slice(0, 4))).toBe('RIFF');
     expect(String.fromCharCode(...wav.slice(8, 12))).toBe('WAVE');
     expect(Array.from(wav.slice(44))).toEqual([1, 2, 3, 4]);
+  });
+
+  it('detects runaway silence and excessive duration in 16-bit PCM', () => {
+    const healthy = makePcmWindows(8000, [1000, 1200, 800, 1500]);
+    expect(detectRunawaySilence(healthy, 8000, 100)).toBeNull();
+
+    const stalled = makePcmWindows(8000, [1200, 0, 0, 0, 0, 0, 1100]);
+    expect(detectRunawaySilence(stalled, 8000, 100)).toBe('runaway-silence');
+
+    const overlyLong = makePcmWindows(8000, new Array(46).fill(1000));
+    expect(detectRunawaySilence(overlyLong, 8000, 100)).toBe('excessive-duration');
   });
 });
 
@@ -215,5 +252,122 @@ describe('handleAudioRequest', () => {
 
     const resBytes = new Uint8Array(await res.arrayBuffer());
     expect(resBytes).toEqual(storedVal);
+  });
+
+  it('retries once when Gemini returns runaway silence and caches clean retry', async () => {
+    const badPcm = makePcmWindows(8000, [1200, 0, 0, 0, 0, 0, 1200]);
+    const goodPcm = makePcmWindows(8000, [1200, 900, 1100]);
+    const putMock = vi.fn().mockResolvedValue(undefined);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    inlineData: {
+                      mimeType: 'audio/L16;codec=pcm;rate=8000',
+                      data: bytesToBase64(badPcm),
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    inlineData: {
+                      mimeType: 'audio/L16;codec=pcm;rate=8000',
+                      data: bytesToBase64(goodPcm),
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      });
+
+    const res = await handleAudioRequest(
+      {
+        request: makeRequest(
+          'POST',
+          { clipId: 'entry:1000', text: 'King Arthur rises.' },
+          'Bearer secret-key',
+        ),
+        env: {
+          CODEX_SYNC_KEY: 'secret-key',
+          GEMINI_API_KEY: 'gemini-secret',
+          CODEX_BUCKET: { get: vi.fn().mockResolvedValue(null), put: putMock },
+        },
+      },
+      TEST_CONFIG,
+      fetchMock as unknown as typeof fetch,
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(res.status).toBe(200);
+    expect(putMock).toHaveBeenCalledTimes(1);
+    const resBytes = new Uint8Array(await res.arrayBuffer());
+    expect(resBytes).toEqual(pcmToWav(goodPcm, 8000));
+  });
+
+  it('returns 502 and skips caching if both attempts produce runaway silence', async () => {
+    const badPcm = makePcmWindows(8000, [1200, 0, 0, 0, 0, 0, 1200]);
+    const putMock = vi.fn().mockResolvedValue(undefined);
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  inlineData: {
+                    mimeType: 'audio/L16;codec=pcm;rate=8000',
+                    data: bytesToBase64(badPcm),
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    });
+
+    const res = await handleAudioRequest(
+      {
+        request: makeRequest(
+          'POST',
+          { clipId: 'entry:1000', text: 'King Arthur rises.' },
+          'Bearer secret-key',
+        ),
+        env: {
+          CODEX_SYNC_KEY: 'secret-key',
+          GEMINI_API_KEY: 'gemini-secret',
+          CODEX_BUCKET: { get: vi.fn().mockResolvedValue(null), put: putMock },
+        },
+      },
+      TEST_CONFIG,
+      fetchMock as unknown as typeof fetch,
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(res.status).toBe(502);
+    expect(putMock).not.toHaveBeenCalled();
   });
 });

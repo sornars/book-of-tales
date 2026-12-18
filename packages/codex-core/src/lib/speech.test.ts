@@ -64,7 +64,7 @@ describe('speech text & voice helpers', () => {
     ]);
   });
 
-  it('builds spoken chunks for a revealed outcome', () => {
+  it('builds spoken chunks for a revealed outcome with configurable maxChars', () => {
     const chunks = buildOutcomeSpeechChunks({
       label: 'Scholarship',
       skill: 'Scholarship',
@@ -75,6 +75,17 @@ describe('speech text & voice helpers', () => {
       'Scholarship.',
       'You decipher the carved inscription easily.',
     ]);
+
+    const compact = buildEntrySpeechChunks(
+      {
+        paragraphs: [
+          'First long sentence with many words to measure chunking.',
+          'Second long sentence with additional atmospheric detail.',
+        ],
+      },
+      220,
+    );
+    expect(compact.every((c) => c.length <= 220)).toBe(true);
   });
 
   it('picks explicit URI first, otherwise prefers local English voice', () => {

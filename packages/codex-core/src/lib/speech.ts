@@ -175,7 +175,10 @@ export interface EntrySpeechInput {
  * Builds spoiler-safe spoken chunks for an entry header/narrative/choices/prompt only,
  * intentionally excluding collapsed outcomes.
  */
-export function buildEntrySpeechChunks(input: EntrySpeechInput): string[] {
+export function buildEntrySpeechChunks(
+  input: EntrySpeechInput,
+  maxChars = 360,
+): string[] {
   const sections: string[] = [];
   if (input.title?.trim()) {
     sections.push(input.title.trim());
@@ -197,17 +200,20 @@ export function buildEntrySpeechChunks(input: EntrySpeechInput): string[] {
     sections.push(input.skillPrompt.trim());
   }
 
-  return sections.flatMap((section) => splitIntoSpeechChunks(section));
+  return sections.flatMap((section) => splitIntoSpeechChunks(section, maxChars));
 }
 
 /**
  * Builds spoken chunks for a single revealed outcome card.
  */
-export function buildOutcomeSpeechChunks(outcome: {
-  label: string;
-  skill?: string;
-  body: string[];
-}): string[] {
+export function buildOutcomeSpeechChunks(
+  outcome: {
+    label: string;
+    skill?: string;
+    body: string[];
+  },
+  maxChars = 360,
+): string[] {
   const sections: string[] = [];
   const heading = (outcome.skill ?? outcome.label).trim();
   if (heading) {
@@ -218,7 +224,7 @@ export function buildOutcomeSpeechChunks(outcome: {
       sections.push(paragraph.trim());
     }
   }
-  return sections.flatMap((section) => splitIntoSpeechChunks(section));
+  return sections.flatMap((section) => splitIntoSpeechChunks(section, maxChars));
 }
 
 /**

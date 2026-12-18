@@ -120,6 +120,58 @@ export function pcmToWav(
   return out;
 }
 
+/**
+ * Validates raw 16-bit mono PCM bytes against Gemini's long-pause hallucination mode
+ * (extended dead air after initial speech or runaway audio duration vs. text length).
+ */
+export function detectRunawaySilence(
+  pcmBytes: Uint8Array,
+  sampleRate: number,
+  textLength: number,
+): 'excessive-duration' | 'runaway-silence' | null {
+  if (sampleRate <= 0 || pcmBytes.byteLength < 2) {
+    return null;
+  }
+
+  const durationSec = pcmBytes.byteLength / (sampleRate * 2);
+  const maxReasonableSec = Math.max(45, textLength * 0.16);
+  if (durationSec > maxReasonableSec) {
+    return 'excessive-duration';
+  }
+
+  const view = new DataView(pcmBytes.buffer, pcmBytes.byteOffset, pcmBytes.byteLength);
+  const windowBytes = sampleRate * 2;
+  let sawSpeech = false;
+  let silentStreak = 0;
+
+  for (
+    let offset = 0;
+    offset + windowBytes <= pcmBytes.byteLength;
+    offset += windowBytes
+  ) {
+    let sumSq = 0;
+    for (let pos = offset; pos < offset + windowBytes; pos += 2) {
+      const sample = view.getInt16(pos, true);
+      sumSq += sample * sample;
+    }
+    const rms = Math.sqrt(sumSq / sampleRate);
+
+    if (rms >= 250) {
+      sawSpeech = true;
+      silentStreak = 0;
+    } else if (sawSpeech && rms < 120) {
+      silentStreak += 1;
+      if (silentStreak >= 5) {
+        return 'runaway-silence';
+      }
+    } else {
+      silentStreak = 0;
+    }
+  }
+
+  return null;
+}
+
 async function sha256HexPrefix(input: string, length = 16): Promise<string> {
   const encoded = new TextEncoder().encode(input);
   const digest = await crypto.subtle.digest('SHA-256', encoded);
@@ -265,62 +317,84 @@ export async function handleAudioRequest(
     model,
   )}:generateContent`;
 
-  let geminiRes: Response;
-  try {
-    geminiRes = await fetchFn(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': geminiKey,
-      },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [{ text: `${config.stylePrompt}\n\n${text}` }],
-          },
-        ],
-        generationConfig: {
-          responseModalities: ['AUDIO'],
-          speechConfig: {
-            voiceConfig: {
-              prebuiltVoiceConfig: {
-                voiceName,
+  let wavBytes: Uint8Array | null = null;
+  let validationFailure: string | null = null;
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    let geminiRes: Response;
+    try {
+      geminiRes = await fetchFn(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': geminiKey,
+        },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [{ text: `${config.stylePrompt}\n\n${text}` }],
+            },
+          ],
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            speechConfig: {
+              voiceConfig: {
+                prebuiltVoiceConfig: {
+                  voiceName,
+                },
               },
             },
           },
-        },
-      }),
+        }),
+      });
+    } catch {
+      return jsonResponse(502, { error: 'Failed to reach Gemini TTS service.' });
+    }
+
+    if (!geminiRes.ok) {
+      const outStatus = geminiRes.status === 429 ? 429 : 502;
+      return jsonResponse(outStatus, {
+        error:
+          outStatus === 429
+            ? 'Narration quota temporarily reached; falling back to device voice.'
+            : `Gemini TTS service returned HTTP ${geminiRes.status}.`,
+      });
+    }
+
+    let geminiPayload: unknown;
+    try {
+      geminiPayload = await geminiRes.json();
+    } catch {
+      return jsonResponse(502, { error: 'Invalid response from Gemini TTS service.' });
+    }
+
+    const audioPart = extractGeminiAudioPart(geminiPayload);
+    if (!audioPart) {
+      return jsonResponse(502, { error: 'Gemini TTS response did not include audio data.' });
+    }
+
+    const rawBytes = decodeBase64ToBytes(audioPart.data);
+    if (isRiffWave(rawBytes)) {
+      wavBytes = rawBytes;
+      validationFailure = null;
+      break;
+    }
+
+    const sampleRate = parseSampleRateFromMime(audioPart.mimeType);
+    validationFailure = detectRunawaySilence(rawBytes, sampleRate, text.length);
+    if (validationFailure) {
+      continue;
+    }
+
+    wavBytes = pcmToWav(rawBytes, sampleRate);
+    break;
+  }
+
+  if (!wavBytes || validationFailure) {
+    return jsonResponse(502, {
+      error: 'Generated narration audio failed quality validation.',
     });
-  } catch {
-    return jsonResponse(502, { error: 'Failed to reach Gemini TTS service.' });
   }
-
-  if (!geminiRes.ok) {
-    const outStatus = geminiRes.status === 429 ? 429 : 502;
-    return jsonResponse(outStatus, {
-      error:
-        outStatus === 429
-          ? 'Narration quota temporarily reached; falling back to device voice.'
-          : `Gemini TTS service returned HTTP ${geminiRes.status}.`,
-    });
-  }
-
-  let geminiPayload: unknown;
-  try {
-    geminiPayload = await geminiRes.json();
-  } catch {
-    return jsonResponse(502, { error: 'Invalid response from Gemini TTS service.' });
-  }
-
-  const audioPart = extractGeminiAudioPart(geminiPayload);
-  if (!audioPart) {
-    return jsonResponse(502, { error: 'Gemini TTS response did not include audio data.' });
-  }
-
-  const rawBytes = decodeBase64ToBytes(audioPart.data);
-  const wavBytes = isRiffWave(rawBytes)
-    ? rawBytes
-    : pcmToWav(rawBytes, parseSampleRateFromMime(audioPart.mimeType));
 
   if (typeof bucket.put === 'function') {
     try {

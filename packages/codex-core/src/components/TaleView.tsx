@@ -376,7 +376,7 @@ export function TaleView({
                 {speech.status === 'loading'
                   ? 'Generating narration…'
                   : speech.status === 'paused'
-                    ? 'Paused'
+                    ? speech.errorMessage || 'Paused'
                     : speech.activeEngine === 'cloud'
                       ? 'Cloud Narrator'
                       : 'Device Voice'}

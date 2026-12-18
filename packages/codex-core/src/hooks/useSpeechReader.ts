@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { clampSpeechRate, pickPreferredVoice } from '../lib/speech';
+import {
+  clampSpeechRate,
+  pickPreferredVoice,
+  splitIntoSpeechChunks,
+} from '../lib/speech';
 import { useLocalStorage } from './useLocalStorage';
 
 export type SpeechStatus = 'idle' | 'loading' | 'speaking' | 'paused';
@@ -36,10 +40,13 @@ export interface SpeechReaderState {
   toggleSpeak: (sourceId: string, chunks: string[]) => void;
 }
 
-const MAX_BLOB_CACHE = 15;
+const MAX_BLOB_CACHE = 40;
+const DEVICE_CHUNK_MAX_CHARS = 220;
+const SILENT_WAV_DATA_URI =
+  'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
 
-function makeBlobCacheKey(sourceId: string, fullText: string): string {
-  return `${sourceId}:${fullText.length}:${fullText.slice(0, 32)}:${fullText.slice(-32)}`;
+function makeBlobCacheKey(clipId: string, chunkText: string): string {
+  return `${clipId}:${chunkText.length}:${chunkText.slice(0, 32)}:${chunkText.slice(-32)}`;
 }
 
 function sortVoices(rawVoices: SpeechSynthesisVoice[]): SpeechSynthesisVoice[] {
@@ -51,9 +58,14 @@ function sortVoices(rawVoices: SpeechSynthesisVoice[]): SpeechSynthesisVoice[] {
   });
 }
 
+function toDeviceSpeechChunks(chunks: string[]): string[] {
+  return chunks.flatMap((c) => splitIntoSpeechChunks(c, DEVICE_CHUNK_MAX_CHARS));
+}
+
 /**
- * Provides unified Read-Aloud playback: lazily fetches & caches Gemini TTS audio from `/api/audio`
- * when Domain Sync is connected and online, falling back seamlessly to device Web Speech API.
+ * Provides unified Read-Aloud playback: streams per-paragraph Gemini TTS WAV clips
+ * from `/api/audio` with next-chunk background prefetch and synchronous mobile audio unlock,
+ * falling back seamlessly to device Web Speech API when offline or unavailable.
  */
 export function useSpeechReader({
   storagePrefix,
@@ -102,9 +114,11 @@ export function useSpeechReader({
   const sessionRef = useRef(0);
   const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUnlockedRef = useRef(false);
   const currentBlobUrlRef = useRef<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const blobCacheRef = useRef<Map<string, Blob>>(new Map());
+  const prefetchMapRef = useRef<Map<number, Promise<Blob>>>(new Map());
 
   const rateRef = useRef(rate);
   rateRef.current = rate;
@@ -151,6 +165,7 @@ export function useSpeechReader({
       abortRef.current.abort();
       abortRef.current = null;
     }
+    prefetchMapRef.current.clear();
 
     if (audioRef.current) {
       audioRef.current.onended = null;
@@ -173,6 +188,7 @@ export function useSpeechReader({
     setStatus('idle');
     setActiveSourceId(null);
     setActiveEngine(null);
+    setErrorMessage(null);
   }, [deviceSpeechSupported, revokeBlobUrl]);
 
   // Auto-stop narration on entry navigation
@@ -185,6 +201,7 @@ export function useSpeechReader({
     return () => {
       sessionRef.current += 1;
       abortRef.current?.abort();
+      prefetchMapRef.current.clear();
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current.removeAttribute('src');
@@ -235,11 +252,20 @@ export function useSpeechReader({
   );
 
   const speakWithDeviceVoice = useCallback(
-    (sourceId: string, cleanChunks: string[], mySession: number) => {
+    (sourceId: string, rawChunks: string[], mySession: number) => {
       if (!deviceSpeechSupported || sessionRef.current !== mySession) {
         return;
       }
 
+      const deviceChunks = toDeviceSpeechChunks(rawChunks);
+      if (deviceChunks.length === 0) {
+        setStatus('idle');
+        setActiveSourceId(null);
+        setActiveEngine(null);
+        return;
+      }
+
+      setErrorMessage(null);
       setActiveSourceId(sourceId);
       setActiveEngine('device');
       setStatus('speaking');
@@ -255,7 +281,7 @@ export function useSpeechReader({
         if (sessionRef.current !== mySession) {
           return;
         }
-        if (index >= cleanChunks.length) {
+        if (index >= deviceChunks.length) {
           utteranceRef.current = null;
           setStatus('idle');
           setActiveSourceId(null);
@@ -263,7 +289,7 @@ export function useSpeechReader({
           return;
         }
 
-        const utterance = new SpeechSynthesisUtterance(cleanChunks[index]);
+        const utterance = new SpeechSynthesisUtterance(deviceChunks[index]);
         utterance.rate = rateRef.current;
         const chosen = pickPreferredVoice(voicesRef.current, voiceUriRef.current);
         if (chosen) {
@@ -293,71 +319,32 @@ export function useSpeechReader({
     [deviceSpeechSupported],
   );
 
-  const playBlobWithAudio = useCallback(
-    async (
-      sourceId: string,
-      blob: Blob,
-      mySession: number,
-      cleanChunks: string[],
-    ) => {
-      if (sessionRef.current !== mySession) return;
-
-      if (!audioRef.current) {
-        audioRef.current = new Audio();
+  const unlockAudioElement = useCallback((audio: HTMLAudioElement) => {
+    if (audioUnlockedRef.current) return;
+    try {
+      audio.muted = true;
+      audio.src = SILENT_WAV_DATA_URI;
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.then === 'function') {
+        playPromise
+          .then(() => {
+            if (audio.src === SILENT_WAV_DATA_URI) {
+              audio.pause();
+            }
+            audio.muted = false;
+            audioUnlockedRef.current = true;
+          })
+          .catch(() => {
+            audio.muted = false;
+          });
+      } else {
+        audio.muted = false;
+        audioUnlockedRef.current = true;
       }
-      const audio = audioRef.current;
-      audio.onended = null;
-      audio.onerror = null;
-      audio.pause();
-      revokeBlobUrl();
-
-      const objectUrl = URL.createObjectURL(blob);
-      currentBlobUrlRef.current = objectUrl;
-      audio.src = objectUrl;
-      audio.playbackRate = rateRef.current;
-
-      audio.onended = () => {
-        if (sessionRef.current !== mySession) return;
-        revokeBlobUrl();
-        setStatus('idle');
-        setActiveSourceId(null);
-        setActiveEngine(null);
-      };
-
-      audio.onerror = () => {
-        if (sessionRef.current !== mySession) return;
-        revokeBlobUrl();
-        if (deviceSpeechSupported) {
-          speakWithDeviceVoice(sourceId, cleanChunks, mySession);
-        } else {
-          setErrorMessage('Could not play cloud narration audio.');
-          setStatus('idle');
-          setActiveSourceId(null);
-          setActiveEngine(null);
-        }
-      };
-
-      setActiveSourceId(sourceId);
-      setActiveEngine('cloud');
-      setStatus('speaking');
-
-      try {
-        await audio.play();
-      } catch {
-        if (sessionRef.current !== mySession) return;
-        revokeBlobUrl();
-        if (deviceSpeechSupported) {
-          speakWithDeviceVoice(sourceId, cleanChunks, mySession);
-        } else {
-          setErrorMessage('Audio playback was blocked by the browser.');
-          setStatus('idle');
-          setActiveSourceId(null);
-          setActiveEngine(null);
-        }
-      }
-    },
-    [deviceSpeechSupported, revokeBlobUrl, speakWithDeviceVoice],
-  );
+    } catch {
+      audio.muted = false;
+    }
+  }, []);
 
   const speak = useCallback(
     (sourceId: string, chunks: string[]) => {
@@ -365,7 +352,6 @@ export function useSpeechReader({
 
       const cleanChunks = chunks.map((c) => c.trim()).filter(Boolean);
       stop();
-      setErrorMessage(null);
 
       if (cleanChunks.length === 0) {
         return;
@@ -387,23 +373,37 @@ export function useSpeechReader({
         return;
       }
 
-      const fullText = cleanChunks.join('\n\n');
-      const cacheKey = makeBlobCacheKey(sourceId, fullText);
-      const cachedBlob = blobCacheRef.current.get(cacheKey);
-      if (cachedBlob) {
-        void playBlobWithAudio(sourceId, cachedBlob, mySession, cleanChunks);
-        return;
+      if (!audioRef.current) {
+        audioRef.current = new Audio();
       }
+      const audio = audioRef.current;
 
       const controller = new AbortController();
       abortRef.current = controller;
 
-      setActiveSourceId(sourceId);
-      setActiveEngine('cloud');
-      setStatus('loading');
+      const firstClipId = `${sourceId}:c0`;
+      const firstCached = blobCacheRef.current.get(
+        makeBlobCacheKey(firstClipId, cleanChunks[0]),
+      );
+      if (!firstCached) {
+        unlockAudioElement(audio);
+      }
 
-      void (async () => {
-        try {
+      const fetchChunkBlob = (index: number): Promise<Blob> => {
+        const clipId = `${sourceId}:c${index}`;
+        const chunkText = cleanChunks[index];
+        const cacheKey = makeBlobCacheKey(clipId, chunkText);
+        const cached = blobCacheRef.current.get(cacheKey);
+        if (cached) {
+          return Promise.resolve(cached);
+        }
+
+        const existing = prefetchMapRef.current.get(index);
+        if (existing) {
+          return existing;
+        }
+
+        const promise = (async () => {
           const res = await fetch('/api/audio', {
             method: 'POST',
             headers: {
@@ -411,14 +411,12 @@ export function useSpeechReader({
               'Content-Type': 'application/json',
             },
             body: JSON.stringify({
-              clipId: sourceId,
-              text: fullText,
+              clipId,
+              text: chunkText,
             }),
             signal: controller.signal,
             cache: 'no-store',
           });
-
-          if (sessionRef.current !== mySession) return;
 
           const contentType = (res.headers.get('content-type') ?? '').toLowerCase();
           if (!res.ok || !contentType.includes('audio/')) {
@@ -426,8 +424,6 @@ export function useSpeechReader({
           }
 
           const blob = await res.blob();
-          if (sessionRef.current !== mySession) return;
-
           if (blobCacheRef.current.size >= MAX_BLOB_CACHE) {
             const oldestKey = blobCacheRef.current.keys().next().value;
             if (oldestKey !== undefined) {
@@ -435,14 +431,47 @@ export function useSpeechReader({
             }
           }
           blobCacheRef.current.set(cacheKey, blob);
+          return blob;
+        })().finally(() => {
+          if (sessionRef.current === mySession) {
+            prefetchMapRef.current.delete(index);
+          }
+        });
 
-          await playBlobWithAudio(sourceId, blob, mySession, cleanChunks);
+        prefetchMapRef.current.set(index, promise);
+        return promise;
+      };
+
+      const playCloudChunk = async (index: number): Promise<void> => {
+        if (sessionRef.current !== mySession) return;
+
+        if (index >= cleanChunks.length) {
+          revokeBlobUrl();
+          setStatus('idle');
+          setActiveSourceId(null);
+          setActiveEngine(null);
+          return;
+        }
+
+        const clipId = `${sourceId}:c${index}`;
+        const chunkText = cleanChunks[index];
+        const cached = blobCacheRef.current.get(makeBlobCacheKey(clipId, chunkText));
+
+        setActiveSourceId(sourceId);
+        setActiveEngine('cloud');
+        if (!cached) {
+          setStatus('loading');
+        }
+
+        let blob: Blob;
+        try {
+          blob = cached ?? (await fetchChunkBlob(index));
         } catch (err) {
           if (sessionRef.current !== mySession) return;
           if (err instanceof DOMException && err.name === 'AbortError') return;
 
           if (deviceSpeechSupported) {
-            speakWithDeviceVoice(sourceId, cleanChunks, mySession);
+            speakWithDeviceVoice(sourceId, cleanChunks.slice(index), mySession);
           } else {
             setErrorMessage(
               err instanceof Error ? err.message : 'Cloud narration unavailable.',
@@ -451,18 +480,84 @@ export function useSpeechReader({
             setActiveSourceId(null);
             setActiveEngine(null);
           }
+          return;
         }
-      })();
+
+        if (sessionRef.current !== mySession) return;
+
+        if (index + 1 < cleanChunks.length) {
+          void fetchChunkBlob(index + 1).catch(() => undefined);
+        }
+
+        audio.onended = null;
+        audio.onerror = null;
+        audio.pause();
+        audio.muted = false;
+        revokeBlobUrl();
+
+        const objectUrl = URL.createObjectURL(blob);
+        currentBlobUrlRef.current = objectUrl;
+        audio.src = objectUrl;
+        audio.playbackRate = rateRef.current;
+
+        audio.onended = () => {
+          if (sessionRef.current !== mySession) return;
+          revokeBlobUrl();
+          void playCloudChunk(index + 1);
+        };
+
+        audio.onerror = () => {
+          if (sessionRef.current !== mySession) return;
+          revokeBlobUrl();
+          if (deviceSpeechSupported) {
+            speakWithDeviceVoice(sourceId, cleanChunks.slice(index), mySession);
+          } else {
+            setErrorMessage('Could not play cloud narration audio.');
+            setStatus('idle');
+            setActiveSourceId(null);
+            setActiveEngine(null);
+          }
+        };
+
+        setStatus('speaking');
+
+        try {
+          await audio.play();
+          if (sessionRef.current !== mySession) return;
+          audioUnlockedRef.current = true;
+          setErrorMessage(null);
+        } catch (playErr) {
+          if (sessionRef.current !== mySession) return;
+          if (playErr instanceof DOMException && playErr.name === 'NotAllowedError') {
+            setStatus('paused');
+            setErrorMessage('Tap Resume to start narration.');
+            return;
+          }
+
+          revokeBlobUrl();
+          if (deviceSpeechSupported) {
+            speakWithDeviceVoice(sourceId, cleanChunks.slice(index), mySession);
+          } else {
+            setErrorMessage('Audio playback was blocked by the browser.');
+            setStatus('idle');
+            setActiveSourceId(null);
+            setActiveEngine(null);
+          }
+        }
+      };
+
+      void playCloudChunk(0);
     },
     [
       audioApiSupported,
       deviceSpeechSupported,
       engine,
-      playBlobWithAudio,
+      revokeBlobUrl,
       speakWithDeviceVoice,
       stop,
       supported,
       syncKey,
+      unlockAudioElement,
     ],
   );
 
@@ -489,10 +584,17 @@ export function useSpeechReader({
     if (statusRef.current !== 'paused') return;
 
     if (activeEngineRef.current === 'cloud' && audioRef.current) {
+      setErrorMessage(null);
+      audioRef.current.muted = false;
       audioRef.current.playbackRate = rateRef.current;
-      void audioRef.current.play().catch(() => {
-        stop();
-      });
+      void audioRef.current
+        .play()
+        .then(() => {
+          audioUnlockedRef.current = true;
+        })
+        .catch(() => {
+          stop();
+        });
       setStatus('speaking');
       return;
     }

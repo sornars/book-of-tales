@@ -59,11 +59,52 @@ export function CodexApp({ config }: CodexAppProps) {
     themeMetaColors,
     normalizeEntryId,
     extraHeaderTools = [],
+    datasetToggles = [],
+    transformDataset,
     tableAssist,
   } = config;
 
-  const [dataset, setDataset] = useState<TalesDataset>(sampleDataset);
+  const [rawDataset, setRawDataset] = useState<TalesDataset>(sampleDataset);
   const [codexOrigin, setCodexOrigin] = useState<CodexOrigin>('sample');
+  const [datasetTogglesState, setDatasetTogglesState] = useLocalStorage<
+    Record<string, boolean>
+  >(`${storagePrefix}dataset-toggles`, {});
+
+  const availableDatasetToggles = useMemo(
+    () => datasetToggles.filter((toggle) => toggle.isAvailable(rawDataset)),
+    [datasetToggles, rawDataset],
+  );
+  const resolvedDatasetToggles = useMemo(() => {
+    const resolved: Record<string, boolean> = {};
+    for (const toggle of datasetToggles) {
+      if (toggle.isAvailable(rawDataset)) {
+        const stored = datasetTogglesState[toggle.id];
+        resolved[toggle.id] =
+          typeof stored === 'boolean' ? stored : Boolean(toggle.defaultEnabled);
+      } else {
+        resolved[toggle.id] = false;
+      }
+    }
+    return resolved;
+  }, [datasetToggles, datasetTogglesState, rawDataset]);
+  const dataset = useMemo(
+    () =>
+      transformDataset ? transformDataset(rawDataset, resolvedDatasetToggles) : rawDataset,
+    [rawDataset, resolvedDatasetToggles, transformDataset],
+  );
+  const handleToggleDatasetToggle = useCallback(
+    (toggleId: string) => {
+      const def = datasetToggles.find((t) => t.id === toggleId);
+      setDatasetTogglesState((prev) => {
+        const current =
+          typeof prev[toggleId] === 'boolean'
+            ? prev[toggleId]
+            : Boolean(def?.defaultEnabled);
+        return { ...prev, [toggleId]: !current };
+      });
+    },
+    [datasetToggles, setDatasetTogglesState],
+  );
   const [rawTheme, setTheme] = useLocalStorage<ThemeMode>(
     `${storagePrefix}theme`,
     'system',
@@ -186,7 +227,7 @@ export function CodexApp({ config }: CodexAppProps) {
     let active = true;
     loadCodexWithOrigin(codexLoadOptions).then(({ dataset: loaded, origin }) => {
       if (active) {
-        setDataset(loaded);
+        setRawDataset(loaded);
         setCodexOrigin(origin);
         const currentId = navStackRef.current[navIndexRef.current] ?? defaultEntryId;
         if (
@@ -362,7 +403,7 @@ export function CodexApp({ config }: CodexAppProps) {
 
   const handleCodexImported = useCallback(
     (imported: TalesDataset) => {
-      setDataset(imported);
+      setRawDataset(imported);
       setCodexOrigin('indexeddb');
       const currentId = navStackRef.current[navIndexRef.current] ?? defaultEntryId;
       if (config.renderHomeView && currentId && !getTaleEntry(imported, currentId)) {
@@ -389,7 +430,7 @@ export function CodexApp({ config }: CodexAppProps) {
 
   const handleCodexCleared = useCallback(() => {
     loadCodexWithOrigin(codexLoadOptions).then(({ dataset: loaded, origin }) => {
-      setDataset(loaded);
+      setRawDataset(loaded);
       setCodexOrigin(origin);
     });
   }, [codexLoadOptions]);
@@ -451,6 +492,7 @@ export function CodexApp({ config }: CodexAppProps) {
             availableIds,
             recentIds: historyTrail.filter((id) => Boolean(id) && availableIds.has(id)).slice(0, 6),
             bookmarks: bookmarks.filter((b) => availableIds.has(b.id)),
+            enabledDatasetToggles: resolvedDatasetToggles,
             onNavigate: navigateTo,
             onOpenCodexManager: () => setCodexModalOpen(true),
             onOpenTool: (toolId) => setActiveToolId(toolId),
@@ -502,11 +544,14 @@ export function CodexApp({ config }: CodexAppProps) {
         onOpenCodexManager={() => setCodexModalOpen(true)}
         pwaUpdate={pwaUpdate}
         speech={speech}
+        datasetToggles={availableDatasetToggles}
+        datasetToggleValues={resolvedDatasetToggles}
+        onToggleDatasetToggle={handleToggleDatasetToggle}
       />
 
       <CodexManagerModal
         open={codexModalOpen}
-        dataset={dataset}
+        dataset={rawDataset}
         origin={codexOrigin}
         codexSync={codexSync}
         onImported={handleCodexImported}
@@ -548,6 +593,7 @@ export function CodexApp({ config }: CodexAppProps) {
         activeId,
         assistEnabled: skillAssistEnabled,
         isAssistOptionEnabled: assistFlags.isOptionEnabled,
+        enabledDatasetToggles: resolvedDatasetToggles,
         onNavigate: navigateTo,
         onClose: () => setActiveToolId(null),
       })}

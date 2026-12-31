@@ -64,6 +64,7 @@ export type {
   AutoJumpMode,
   CodexOrnamentsConfig,
   ContextBarRenderProps,
+  DatasetToggleConfig,
   ExtraHeaderTool,
   ExtraHeaderToolRenderProps,
   GameConfig,

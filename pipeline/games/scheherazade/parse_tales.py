@@ -62,7 +62,8 @@ OTHERWISE_RE = re.compile(
 )
 
 UPPERCASE_OUTCOME_RE = re.compile(
-    r"^([A-Z][A-Z0-9'’&/\-,]*(?:[ \t]+(?:[A-Z0-9'’&/\-,]+|\((?:mandatory|Master|Skill|Talent)\),?))*)\s*:\s*(.*)$"
+    r"^([A-Z][A-Z0-9'’&/\-,+]*(?:[ \t]*(?:[ \t]+(?:[A-Z0-9'’&/\-,+]+|\((?:[Aa][Ll]{2}\s+)?(?:mandatory|Master|Skill|Talent)\),?)|\((?:[Aa][Ll]{2}\s+)?(?:mandatory|Master|Skill|Talent)\),?))*)\s*:\s*(.*)$",
+    re.NOFLAG if hasattr(re, "NOFLAG") else 0,
 )
 SUBHEADER_BRANCH_RE = re.compile(
     r"^(?:If\s+(?:you|the\s+other)\s+[^:]{2,70}|Otherwise|choice\s+[123])\s*:\s*",
@@ -80,18 +81,18 @@ PROMPT_LINE_START_RE = re.compile(
 MINOR_HEADER_WORDS = {"and", "of", "the", "or", "in", "to"}
 
 
-def is_valid_entry_id(raw: str) -> bool:
-    return raw.isdigit() and MIN_ENTRY_ID <= int(raw) <= MAX_ENTRY_ID
+def is_valid_entry_id(raw: str, max_entry_id: int = MAX_ENTRY_ID) -> bool:
+    return raw.isdigit() and MIN_ENTRY_ID <= int(raw) <= max_entry_id
 
 
-def extract_cross_refs(texts: list[str]) -> list[str]:
+def extract_cross_refs(texts: list[str], max_entry_id: int = MAX_ENTRY_ID) -> list[str]:
     joined = " ".join(texts)
     refs: set[str] = set()
     for match in ARABIAN_REF_RE.finditer(joined):
         candidate = match.group(1) or match.group(2)
         if candidate and candidate.isdigit():
             val = int(candidate)
-            if MIN_ENTRY_ID <= val <= MAX_ENTRY_ID:
+            if MIN_ENTRY_ID <= val <= max_entry_id:
                 refs.add(str(val))
     return sorted(refs, key=lambda x: int(x))
 
@@ -200,7 +201,11 @@ def _match_uppercase_outcome(para: str) -> tuple[str, str] | None:
 
 def _format_uppercase_word(word: str, is_first: bool) -> str:
     lower = word.lower()
-    if re.fullmatch(r"\(mandatory\),?", lower):
+    if re.fullmatch(r"\((?:all\s+)?mandatory\),?", lower):
+        return lower
+    if re.fullmatch(r"\(all", lower):
+        return "(all"
+    if re.fullmatch(r"mandatory\),?", lower):
         return lower
     if re.fullmatch(r"\((?:master|skill|talent)\),?", lower):
         core = lower.rstrip(",")
@@ -224,7 +229,8 @@ def format_uppercase_outcome_header(raw_header: str) -> tuple[str, str | None]:
     if cleaned.upper() == "NO SKILL":
         return "No Skill", None
 
-    has_mandatory = bool(re.search(r"\(\s*mandatory\s*\)", cleaned, re.IGNORECASE))
+    has_mandatory = bool(re.search(r"\(\s*(?:all\s+)?mandatory\s*\)", cleaned, re.IGNORECASE))
+    cleaned = re.sub(r"([A-Za-z0-9])\(", r"\1 (", cleaned)
     words = cleaned.split(" ")
     formatted_words = [
         _format_uppercase_word(w, idx == 0) for idx, w in enumerate(words) if w
@@ -326,7 +332,11 @@ def extract_rewards(paragraphs: list[str]) -> tuple[list[str], list[str]]:
     return cleaned, rewards
 
 
-def parse_outcome_block(paragraphs: list[str], index: int) -> dict | None:
+def parse_outcome_block(
+    paragraphs: list[str],
+    index: int,
+    max_entry_id: int = MAX_ENTRY_ID,
+) -> dict | None:
     """Parse a single Arabian Nights outcome block (ALL-CAPS, d6/2d6, Destiny Die, Skill, or Otherwise)."""
     if not paragraphs:
         return None
@@ -340,7 +350,7 @@ def parse_outcome_block(paragraphs: list[str], index: int) -> dict | None:
         label, badge = format_uppercase_outcome_header(raw_header)
         body = ([first_body] if first_body else []) + rest
         body, rewards = extract_rewards(body)
-        cross_refs = extract_cross_refs(body + rewards)
+        cross_refs = extract_cross_refs(body + rewards, max_entry_id=max_entry_id)
         outcome: dict = {
             "id": slugify_id(label, index),
             "label": label,
@@ -360,7 +370,7 @@ def parse_outcome_block(paragraphs: list[str], index: int) -> dict | None:
         first_body = destiny_match.group(2).strip()
         body = ([first_body] if first_body else []) + rest
         body, rewards = extract_rewards(body)
-        cross_refs = extract_cross_refs(body + rewards)
+        cross_refs = extract_cross_refs(body + rewards, max_entry_id=max_entry_id)
         return {
             "id": slugify_id(f"destiny-{label}", index),
             "label": label,
@@ -375,10 +385,10 @@ def parse_outcome_block(paragraphs: list[str], index: int) -> dict | None:
         badge = normalize_d6_badge(d6_match.group(1))
         nums = [int(n) for n in re.findall(r"\d+", badge)]
         roll_label = "Roll 2d6" if any(n > 6 for n in nums) else "Die Roll"
-        first_body = d6_match.group(2).strip()
+        first_body = (d6_match.group(2) or "").strip()
         body = ([first_body] if first_body else []) + rest
         body, rewards = extract_rewards(body)
-        cross_refs = extract_cross_refs(body + rewards)
+        cross_refs = extract_cross_refs(body + rewards, max_entry_id=max_entry_id)
         return {
             "id": slugify_id(f"d6-{badge}", index),
             "label": roll_label,
@@ -395,7 +405,7 @@ def parse_outcome_block(paragraphs: list[str], index: int) -> dict | None:
         first_body = skill_paren.group(3).strip()
         body = ([first_body] if first_body else []) + rest
         body, rewards = extract_rewards(body)
-        cross_refs = extract_cross_refs(body + rewards)
+        cross_refs = extract_cross_refs(body + rewards, max_entry_id=max_entry_id)
         return {
             "id": slugify_id(f"{skill}-{tier}", index),
             "label": skill,
@@ -413,7 +423,7 @@ def parse_outcome_block(paragraphs: list[str], index: int) -> dict | None:
         first_body = skill_prefix.group(3).strip()
         body = ([first_body] if first_body else []) + rest
         body, rewards = extract_rewards(body)
-        cross_refs = extract_cross_refs(body + rewards)
+        cross_refs = extract_cross_refs(body + rewards, max_entry_id=max_entry_id)
         return {
             "id": slugify_id(f"{skill}-{tier}", index),
             "label": skill,
@@ -430,7 +440,7 @@ def parse_outcome_block(paragraphs: list[str], index: int) -> dict | None:
         first_body = other_match.group(2).strip()
         body = ([first_body] if first_body else []) + rest
         body, rewards = extract_rewards(body)
-        cross_refs = extract_cross_refs(body + rewards)
+        cross_refs = extract_cross_refs(body + rewards, max_entry_id=max_entry_id)
         return {
             "id": slugify_id(label, index),
             "label": label,
@@ -474,7 +484,10 @@ CHART_HEADER_RE = re.compile(
 )
 
 
-def _extract_place_of_power_chart(raw_lines: list[str]) -> tuple[list[str], list[dict]]:
+def _extract_place_of_power_chart(
+    raw_lines: list[str],
+    max_entry_id: int = MAX_ENTRY_ID,
+) -> tuple[list[str], list[dict]]:
     """Detect and parse a 3x3 Place of Power Destiny Die chart into 3 Choice outcomes."""
     rows: dict[str, tuple[int, list[str]]] = {}
     for idx, line in enumerate(raw_lines):
@@ -489,7 +502,7 @@ def _extract_place_of_power_chart(raw_lines: list[str]) -> tuple[list[str], list
             m = pattern.match(stripped)
             if m:
                 ids = [m.group(1), m.group(2), m.group(3)]
-                if all(is_valid_entry_id(eid) for eid in ids):
+                if all(is_valid_entry_id(eid, max_entry_id=max_entry_id) for eid in ids):
                     rows[key] = (idx, [str(int(eid)) for eid in ids])
                 break
 
@@ -537,7 +550,7 @@ def _extract_place_of_power_chart(raw_lines: list[str]) -> tuple[list[str], list
     return remaining, outcomes
 
 
-def _extract_short_choice(para: str) -> dict | None:
+def _extract_short_choice(para: str, max_entry_id: int = MAX_ENTRY_ID) -> dict | None:
     if len(para) >= 240 or _is_outcome_start(para):
         return None
     if not re.match(
@@ -546,7 +559,7 @@ def _extract_short_choice(para: str) -> dict | None:
         re.IGNORECASE,
     ):
         return None
-    refs = extract_cross_refs([para])
+    refs = extract_cross_refs([para], max_entry_id=max_entry_id)
     if len(refs) != 1:
         return None
     if not CHOICE_LINE_RE.match(para):
@@ -560,9 +573,16 @@ def _extract_short_choice(para: str) -> dict | None:
     }
 
 
-def parse_entry_lines(entry_id: str, start_page: int, raw_lines: list[str]) -> dict:
+def parse_entry_lines(
+    entry_id: str,
+    start_page: int,
+    raw_lines: list[str],
+    max_entry_id: int = MAX_ENTRY_ID,
+) -> dict:
     """Parse raw lines belonging to a single Arabian Nights paragraph into a TaleEntry."""
-    chart_stripped_lines, chart_outcomes = _extract_place_of_power_chart(raw_lines)
+    chart_stripped_lines, chart_outcomes = _extract_place_of_power_chart(
+        raw_lines, max_entry_id=max_entry_id
+    )
 
     pre_divider: list[str] = []
     post_divider: list[str] = []
@@ -612,12 +632,12 @@ def parse_entry_lines(entry_id: str, start_page: int, raw_lines: list[str]) -> d
             and condition is None
             and re.match(r"^If you (?:are|have|possess)\b", para, re.IGNORECASE)
             and "otherwise" in para.lower()
-            and not _extract_short_choice(para)
+            and not _extract_short_choice(para, max_entry_id=max_entry_id)
         ):
             condition = para
             continue
 
-        choice = _extract_short_choice(para)
+        choice = _extract_short_choice(para, max_entry_id=max_entry_id)
         if choice:
             choices.append(choice)
             continue
@@ -637,7 +657,9 @@ def parse_entry_lines(entry_id: str, start_page: int, raw_lines: list[str]) -> d
         current_group: list[str] = []
         for para in post_paragraphs:
             if is_top_level_outcome_start(para) and current_group:
-                parsed = parse_outcome_block(current_group, len(outcomes) + 1)
+                parsed = parse_outcome_block(
+                    current_group, len(outcomes) + 1, max_entry_id=max_entry_id
+                )
                 if parsed:
                     outcomes.append(parsed)
                 current_group = [para]
@@ -645,7 +667,9 @@ def parse_entry_lines(entry_id: str, start_page: int, raw_lines: list[str]) -> d
                 current_group.append(para)
 
         if current_group:
-            parsed = parse_outcome_block(current_group, len(outcomes) + 1)
+            parsed = parse_outcome_block(
+                current_group, len(outcomes) + 1, max_entry_id=max_entry_id
+            )
             if parsed:
                 outcomes.append(parsed)
             else:
@@ -656,7 +680,9 @@ def parse_entry_lines(entry_id: str, start_page: int, raw_lines: list[str]) -> d
                         "label": "Outcome",
                         "body": body,
                         "rewards": rewards,
-                        "crossReferences": extract_cross_refs(body + rewards),
+                        "crossReferences": extract_cross_refs(
+                            body + rewards, max_entry_id=max_entry_id
+                        ),
                     }
                 )
 
@@ -844,6 +870,7 @@ def parse_directory(
     matrices_json: Path | None = None,
     patches_file: Path | None = None,
     solo_tales_json: Path | None = None,
+    anniversary40_json: Path | None = None,
 ) -> dict:
     effective_patches = patches_file if patches_file is not None else (ocr_dir.parent / "ocr_patches.json")
     patch_summary: dict | None = None
@@ -912,6 +939,30 @@ def parse_directory(
             dataset["extras"]["soloQuests"] = solo_quests
             report["soloQuestCount"] = len(solo_quests)
 
+    effective_anniv = (
+        anniversary40_json
+        if anniversary40_json is not None
+        else (ocr_dir.parent / "anniversary40.json")
+    )
+    if effective_anniv.is_file():
+        anniv_data = json.loads(effective_anniv.read_text(encoding="utf-8"))
+        if isinstance(anniv_data, dict):
+            if not isinstance(dataset.get("extras"), dict):
+                dataset["extras"] = {}
+            dataset["extras"]["anniversary40"] = anniv_data
+            anniv_entries = anniv_data.get("entries", {})
+            anniv_tables = anniv_data.get("encounterTables", {})
+            anniv_matrices = anniv_data.get("reactionMatrices", {})
+            report["anniversary40EntryCount"] = (
+                len(anniv_entries) if isinstance(anniv_entries, dict) else 0
+            )
+            report["anniversary40TableCount"] = (
+                len(anniv_tables) if isinstance(anniv_tables, dict) else 0
+            )
+            report["anniversary40MatrixCount"] = (
+                len(anniv_matrices) if isinstance(anniv_matrices, dict) else 0
+            )
+
     out_tales.parent.mkdir(parents=True, exist_ok=True)
     out_report.parent.mkdir(parents=True, exist_ok=True)
     out_tales.write_text(json.dumps(dataset, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -953,6 +1004,12 @@ def main() -> None:
         help="Optional solo_tales.json to merge into entries and extras.soloQuests (defaults to <ocr-dir>/../solo_tales.json if present).",
     )
     parser.add_argument(
+        "--anniversary40",
+        type=Path,
+        default=None,
+        help="Optional anniversary40.json overlay attached at extras.anniversary40 (defaults to <ocr-dir>/../anniversary40.json if present).",
+    )
+    parser.add_argument(
         "--upload",
         action="store_true",
         help="Upload scheherazade/tales.json to private R2 if changed.",
@@ -966,6 +1023,7 @@ def main() -> None:
         matrices_json=args.matrices_json,
         patches_file=args.patches_file,
         solo_tales_json=args.solo_tales,
+        anniversary40_json=args.anniversary40,
     )
     print(json.dumps(report, indent=2))
 

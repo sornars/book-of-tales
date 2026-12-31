@@ -42,18 +42,20 @@ describe('tokenizeArabianRefs', () => {
     ]);
   });
 
-  it('supports para. and see also variants', () => {
-    expect(tokenizeArabianRefs('Follow para. 9 and see also 2600.')).toEqual([
+  it('supports para. and see also variants including 40th Anniversary IDs', () => {
+    expect(tokenizeArabianRefs('Follow para. 9 and see also 2600 or go to 2862.')).toEqual([
       { type: 'text', value: 'Follow para. ' },
       { type: 'ref', value: '9', id: '9' },
       { type: 'text', value: ' and see also ' },
       { type: 'ref', value: '2600', id: '2600' },
+      { type: 'text', value: ' or go to ' },
+      { type: 'ref', value: '2862', id: '2862' },
       { type: 'text', value: '.' },
     ]);
   });
 
   it('ignores reward tokens, dice ranges, zero, and out-of-range numbers', () => {
-    const text = 'Gain D1, S2, W+1, Q+2, roll 1d6 (1-2), skip (0) and (2601), gain 2 Destiny.';
+    const text = 'Gain D1, S2, W+1, Q+2, roll 1d6 (1-2), skip (0) and (3050), gain 2 Destiny.';
     expect(tokenizeArabianRefs(text)).toEqual([{ type: 'text', value: text }]);
   });
 

@@ -2,7 +2,7 @@ import { defaultNormalizeEntryId, type TextSegment } from '@book-of-tales/core';
 import { splitTextWithTreasureHighlights } from './arabianTreasures';
 
 export const MIN_ARABIAN_PARAGRAPH = 1;
-export const MAX_ARABIAN_PARAGRAPH = 2600;
+export const MAX_ARABIAN_PARAGRAPH = 2999;
 export const SOLO_ENTRY_ID_REGEX = /^SQ\d{3,4}$/i;
 
 export function isSoloEntryId(id: string): boolean {
@@ -36,7 +36,7 @@ const ARABIAN_REF_REGEX =
   /\b(SQ\d{3,4})\b|\b((?:see(?:\s+also)?|go\s+to|turn(?:\s+immediately)?\s+to|read\s+paragraph|paragraph|para\.?)\s+#?)(\d{1,4})\b|\(\s*(#?)(\d{1,4})\s*\)/gi;
 
 /**
- * Tokenize Arabian Nights prose into plain text and clickable paragraph references (1–2600 and SQ###).
+ * Tokenize Arabian Nights prose into plain text and clickable paragraph references (1–2999 and SQ###).
  * Explicitly avoids matching reward tokens (D1, S2, W+1, Q+2), dice ranges (1-2, 1d6), or out-of-range numbers.
  */
 export function tokenizeArabianRefs(text: string): TextSegment[] {

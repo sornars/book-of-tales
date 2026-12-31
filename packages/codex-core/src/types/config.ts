@@ -17,11 +17,20 @@ export interface LookupPrefixToggle {
   ariaLabel?: string;
 }
 
+export interface DatasetToggleConfig {
+  id: string;
+  label: string;
+  description: string;
+  defaultEnabled?: boolean;
+  isAvailable: (rawDataset: TalesDataset) => boolean;
+}
+
 export interface ExtraHeaderToolRenderProps {
   dataset: TalesDataset;
   activeId: string;
   assistEnabled: boolean;
   isAssistOptionEnabled: (optionId: string) => boolean;
+  enabledDatasetToggles?: Record<string, boolean>;
   onNavigate: (id: string) => void;
   onClose: () => void;
 }
@@ -40,6 +49,7 @@ export interface HomeViewRenderProps {
   availableIds: Set<string>;
   recentIds: string[];
   bookmarks: BookmarkItem[];
+  enabledDatasetToggles?: Record<string, boolean>;
   onNavigate: (id: string) => void;
   onOpenCodexManager: () => void;
   onOpenTool: (toolId: string) => void;
@@ -125,6 +135,11 @@ export interface GameConfig {
   renderHomeView?: (props: HomeViewRenderProps) => ReactNode;
   renderRewardItem?: (reward: string, context: RewardItemRenderContext) => ReactNode;
   extraHeaderTools?: ExtraHeaderTool[];
+  datasetToggles?: DatasetToggleConfig[];
+  transformDataset?: (
+    rawDataset: TalesDataset,
+    enabledToggles: Record<string, boolean>,
+  ) => TalesDataset;
   tableAssist?: TableAssistConfig;
   ornaments?: CodexOrnamentsConfig;
 }

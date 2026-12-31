@@ -349,6 +349,76 @@ class ScheherazadeParseTalesTests(unittest.TestCase):
         self.assertIn("SQ100", dataset["entries"])
         self.assertEqual(len(dataset["extras"]["soloQuests"]), 1)
 
+    def test_parse_directory_attaches_anniversary40_without_polluting_base(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ocr_dir = root / "ocr"
+            ocr_dir.mkdir()
+            (ocr_dir / "entry_0174.json").write_text(
+                json.dumps(
+                    {
+                        "entryId": "174",
+                        "bookPage": 0,
+                        "text": "You arrive at the city gates.",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (root / "matrices.json").write_text(
+                json.dumps(
+                    {
+                        "encounterTables": {
+                            "1": {"id": "1", "kind": "encounter", "rows": [{"roll": 1, "label": "Merchant", "matrix": "B"}]}
+                        },
+                        "reactionMatrices": {
+                            "B": {"id": "B", "actions": ["Attack"], "rows": [{"label": "Doomed", "cells": [999]}]}
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (root / "anniversary40.json").write_text(
+                json.dumps(
+                    {
+                        "entries": {
+                            "1300": {
+                                "id": "1300",
+                                "page": 4,
+                                "paragraphs": ["New anniversary entry."],
+                                "choices": [],
+                                "outcomes": [],
+                            }
+                        },
+                        "encounterTables": {
+                            "89": {"id": "89", "kind": "adjective", "matrix": "P", "rows": [{"roll": 1, "label": "Cunning", "matrix": "P"}]}
+                        },
+                        "reactionMatrices": {
+                            "P": {"id": "P", "actions": ["Rob"], "rows": [{"label": "Cunning", "cells": [1300]}]}
+                        },
+                        "matrixOverrides": {
+                            "B": [{"row": "Doomed", "action": "Attack", "paragraph": 1300}]
+                        },
+                        "rules": {"title": "New Rules", "sections": []},
+                    }
+                ),
+                encoding="utf-8",
+            )
+            out_tales = root / "tales.json"
+            out_report = root / "parse_report.json"
+            report = parse_directory(ocr_dir, out_tales, out_report)
+            dataset = json.loads(out_tales.read_text(encoding="utf-8"))
+
+        self.assertEqual(report["entryCount"], 1)
+        self.assertEqual(report["anniversary40EntryCount"], 1)
+        self.assertEqual(report["anniversary40TableCount"], 1)
+        self.assertEqual(report["anniversary40MatrixCount"], 1)
+        self.assertNotIn("1300", dataset["entries"])
+        self.assertNotIn("89", dataset["extras"]["encounterTables"])
+        self.assertNotIn("P", dataset["extras"]["reactionMatrices"])
+        self.assertEqual(dataset["extras"]["reactionMatrices"]["B"]["rows"][0]["cells"][0], 999)
+        self.assertIn("anniversary40", dataset["extras"])
+        self.assertIn("1300", dataset["extras"]["anniversary40"]["entries"])
+
     def test_parses_zman_2009_uppercase_outcomes_mandatory_and_rewards(self) -> None:
         pages = [
             {

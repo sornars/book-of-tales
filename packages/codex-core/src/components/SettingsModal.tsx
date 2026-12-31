@@ -1,6 +1,7 @@
 import {
   Database,
   Dices,
+  Layers,
   Monitor,
   Moon,
   RefreshCw,
@@ -19,6 +20,7 @@ import type { SpeechReaderState } from '../hooks/useSpeechReader';
 import { isAssistFeatureEnabled, type AssistOptionsState } from '../lib/assistOptions';
 import { SPEECH_RATE_PRESETS } from '../lib/speech';
 import type { CodexOrigin } from '../lib/talesLoader';
+import type { DatasetToggleConfig } from '../types/config';
 import type { FontScale, ResolvedTheme, TalesDataset, ThemeMode } from '../types/tale';
 
 interface SettingsModalProps {
@@ -44,6 +46,9 @@ interface SettingsModalProps {
   onOpenCodexManager: () => void;
   pwaUpdate: PwaUpdaterState;
   speech?: SpeechReaderState;
+  datasetToggles?: DatasetToggleConfig[];
+  datasetToggleValues?: Record<string, boolean>;
+  onToggleDatasetToggle?: (toggleId: string) => void;
 }
 
 const THEME_OPTIONS: Array<{
@@ -125,6 +130,9 @@ export function SettingsModal({
   onOpenCodexManager,
   pwaUpdate,
   speech,
+  datasetToggles,
+  datasetToggleValues,
+  onToggleDatasetToggle,
 }: SettingsModalProps) {
   const {
     autoJumpMode,
@@ -395,6 +403,53 @@ export function SettingsModal({
               />
             </div>
           </section>
+
+          {/* Expansions & Editions */}
+          {datasetToggles && datasetToggles.length > 0 && onToggleDatasetToggle && (
+            <section
+              className="divide-y rounded-xl border"
+              style={{
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: 'var(--border-subtle)',
+              }}
+            >
+              <div className="px-3.5 pt-3 pb-1.5">
+                <div className="flex items-center gap-1.5">
+                  <Layers className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--accent-primary)' }} />
+                  <span
+                    className="text-xs font-bold uppercase tracking-wider"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    Expansions &amp; Editions
+                  </span>
+                </div>
+              </div>
+              {datasetToggles.map((toggle) => {
+                const checked = Boolean(datasetToggleValues?.[toggle.id]);
+                return (
+                  <div
+                    key={toggle.id}
+                    className="flex items-center justify-between gap-3 p-3.5"
+                    style={{ borderColor: 'var(--border-subtle)' }}
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                        {toggle.label}
+                      </p>
+                      <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
+                        {toggle.description}
+                      </p>
+                    </div>
+                    <SettingSwitch
+                      checked={checked}
+                      onToggle={() => onToggleDatasetToggle(toggle.id)}
+                      label={toggle.label}
+                    />
+                  </div>
+                );
+              })}
+            </section>
+          )}
 
           {/* Read-Aloud Narration (TTS) */}
           {speech?.supported && (

@@ -10,6 +10,7 @@ import {
   ArabesqueSectionDivider,
 } from './components/ArabesqueOrnaments';
 import { SAMPLE_TALES } from './data/sampleTales';
+import { applyAnniversary40Overlay, hasAnniversary40 } from './lib/anniversary40';
 import {
   isSoloEntryId,
   normalizeArabianEntryId,
@@ -67,6 +68,18 @@ export const scheherazadeConfig: GameConfig = {
     CornerFiligree: ArabesqueCornerFiligree,
     SectionDivider: ArabesqueSectionDivider,
   },
+  datasetToggles: [
+    {
+      id: 'anniversary40',
+      label: '40th Anniversary Update Pack',
+      description:
+        'Enable new paragraphs (1299–1304, 2701–2907), Encounter Tables 89–112, Matrices P & Q, updated Matrix B/I cells, and 40th Anniversary rules. Off keeps the classic 2009 edition.',
+      defaultEnabled: false,
+      isAvailable: hasAnniversary40,
+    },
+  ],
+  transformDataset: (rawDataset, enabledToggles) =>
+    applyAnniversary40Overlay(rawDataset, Boolean(enabledToggles.anniversary40)),
   extraHeaderTools: [
     {
       id: 'solo-quests',

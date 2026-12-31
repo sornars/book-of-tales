@@ -203,6 +203,12 @@ function main() {
       const soloQuestCount = Array.isArray(extras?.soloQuests)
         ? extras.soloQuests.length
         : undefined;
+      const anniversary40EntryCount =
+        extras?.anniversary40?.entries &&
+        typeof extras.anniversary40.entries === 'object' &&
+        !Array.isArray(extras.anniversary40.entries)
+          ? Object.keys(extras.anniversary40.entries).length
+          : undefined;
 
       const rawMeta = parsed.meta && typeof parsed.meta === 'object' ? parsed.meta : {};
       const uploadedAt = new Date().toISOString();
@@ -213,6 +219,7 @@ function main() {
         ...(encounterTableCount !== undefined ? { encounterTableCount } : {}),
         ...(reactionMatrixCount !== undefined ? { reactionMatrixCount } : {}),
         ...(soloQuestCount !== undefined ? { soloQuestCount } : {}),
+        ...(anniversary40EntryCount !== undefined ? { anniversary40EntryCount } : {}),
         generatedAt:
           typeof rawMeta.generatedAt === 'string' && rawMeta.generatedAt
             ? rawMeta.generatedAt
@@ -233,6 +240,9 @@ function main() {
       }
       if (soloQuestCount !== undefined) {
         summaryParts.push(`soloQuests=${soloQuestCount}`);
+      }
+      if (anniversary40EntryCount !== undefined) {
+        summaryParts.push(`anniversary40Entries=${anniversary40EntryCount}`);
       }
       const extrasSummary = summaryParts.length > 0 ? `, ${summaryParts.join(', ')}` : '';
 

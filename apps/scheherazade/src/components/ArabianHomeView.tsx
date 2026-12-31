@@ -21,15 +21,24 @@ export function ArabianHomeView({
   dataset,
   recentIds,
   bookmarks,
+  enabledDatasetToggles,
   onNavigate,
   onOpenCodexManager,
   onOpenTool,
 }: HomeViewRenderProps) {
   const isSample = dataset.meta.source === 'sample';
+  const anniversaryActive = Boolean(enabledDatasetToggles?.anniversary40);
   const extras = useMemo(() => extractArabianExtras(dataset), [dataset]);
   const soloQuests = useMemo(() => extractSoloQuests(dataset), [dataset]);
   const tableCount = extras ? Object.keys(extras.encounterTables).length : 0;
-  const matrixCount = extras ? Object.keys(extras.reactionMatrices).length : 0;
+  const matrixIds = useMemo(
+    () => (extras ? Object.keys(extras.reactionMatrices).sort() : []),
+    [extras],
+  );
+  const matrixCount = matrixIds.length;
+  const matrixRangeLabel =
+    matrixIds.length > 0 ? `${matrixIds[0]}–${matrixIds[matrixIds.length - 1]}` : '';
+  const paragraphRangeLabel = anniversaryActive ? '174–2907' : '174–2600';
 
   const sampleIds = useMemo(
     () => (isSample ? Object.keys(dataset.entries) : []),
@@ -91,7 +100,7 @@ export function ArabianHomeView({
           ) : (
             <>
               Resolve encounters directly from map to paragraph, or type any
-              paragraph number (<code>174–2600</code>) in the lookup bar above.
+              paragraph number (<code>{paragraphRangeLabel}</code>) in the lookup bar above.
             </>
           )}
         </p>
@@ -129,7 +138,19 @@ export function ArabianHomeView({
                 color: 'var(--text-primary)',
               }}
             >
-              {matrixCount} Matrices (A–O)
+              {matrixCount} Matrices ({matrixRangeLabel})
+            </span>
+          )}
+          {anniversaryActive && (
+            <span
+              className="rounded-full border px-3 py-1 text-xs font-semibold"
+              style={{
+                backgroundColor: 'var(--accent-gold-soft)',
+                borderColor: 'var(--accent-gold)',
+                color: 'var(--accent-primary)',
+              }}
+            >
+              40th Anniversary
             </span>
           )}
           {soloQuests.length > 0 && (

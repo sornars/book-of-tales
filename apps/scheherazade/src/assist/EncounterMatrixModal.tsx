@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   Compass,
   Dices,
   Grid3X3,
@@ -10,13 +11,14 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   DestinyFaceIcon,
   useModalBehavior,
   type ExtraHeaderToolRenderProps,
 } from '@book-of-tales/core';
 import { rollDestinyDie, type DestinyDieFace } from './arabianDice';
+import { extractAnniversary40 } from '../lib/anniversary40';
 import {
   extractArabianExtras,
   filterMatrixRows,
@@ -29,7 +31,7 @@ import {
   type ReactionMatrix,
 } from '../lib/arabianMatrices';
 
-type ModalTab = 'tables' | 'matrices';
+type ModalTab = 'tables' | 'matrices' | 'rules';
 type TableFilter = 'all' | 'encounter' | 'adjective';
 
 interface EncounterOrigin {
@@ -58,6 +60,7 @@ const DESTINY_FACES: Array<{
 export function EncounterMatrixModal({
   dataset,
   isAssistOptionEnabled,
+  enabledDatasetToggles,
   onNavigate,
   onClose,
 }: ExtraHeaderToolRenderProps) {
@@ -65,6 +68,12 @@ export function EncounterMatrixModal({
 
   const showEncounterRoller = isAssistOptionEnabled('encounter-roller');
   const showMatrixDestinyRoller = isAssistOptionEnabled('matrix-destiny-roller');
+  const anniversaryActive = Boolean(enabledDatasetToggles?.anniversary40);
+  const anniversaryData = useMemo(
+    () => (anniversaryActive ? extractAnniversary40(dataset) : null),
+    [anniversaryActive, dataset],
+  );
+  const rules = anniversaryData?.rules ?? null;
 
   const extras = useMemo(() => extractArabianExtras(dataset), [dataset]);
   const sortedTables = useMemo(
@@ -106,6 +115,28 @@ export function EncounterMatrixModal({
   const [selectedActionIdx, setSelectedActionIdx] = useState<number | null>(null);
   const [destinyFace, setDestinyFace] = useState<DestinyDieFace>('0');
   const [encounterOrigin, setEncounterOrigin] = useState<EncounterOrigin | null>(null);
+
+  useEffect(() => {
+    if (tab === 'rules' && !rules) {
+      setTab(sortedTables.length > 0 ? 'tables' : 'matrices');
+    }
+  }, [rules, sortedTables.length, tab]);
+
+  useEffect(() => {
+    if (extras && selectedMatrixId && !extras.reactionMatrices[selectedMatrixId]) {
+      setSelectedMatrixId(sortedMatrices[0]?.id ?? '');
+      setSelectedRowIdx(null);
+      setSelectedActionIdx(null);
+    }
+  }, [extras, selectedMatrixId, sortedMatrices]);
+
+  useEffect(() => {
+    if (extras && selectedTableId && !extras.encounterTables[selectedTableId]) {
+      const nextId = sortedTables[0]?.id ?? '';
+      setSelectedTableId(nextId);
+      setTableQuery(nextId);
+    }
+  }, [extras, selectedTableId, sortedTables]);
 
   const visibleTables = useMemo(() => {
     if (tableFilter === 'all') return sortedTables;
@@ -225,12 +256,26 @@ export function EncounterMatrixModal({
             >
               Table Companion
             </p>
-            <h2
-              className="font-display truncate text-lg font-bold"
-              style={{ color: 'var(--accent-primary)' }}
-            >
-              Encounters &amp; Matrices
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2
+                className="font-display truncate text-lg font-bold"
+                style={{ color: 'var(--accent-primary)' }}
+              >
+                Encounters &amp; Matrices
+              </h2>
+              {anniversaryActive && (
+                <span
+                  className="rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                  style={{
+                    backgroundColor: 'var(--accent-gold-soft)',
+                    borderColor: 'var(--accent-gold)',
+                    color: 'var(--accent-primary)',
+                  }}
+                >
+                  40th Anniv.
+                </span>
+              )}
+            </div>
           </div>
           <button
             type="button"
@@ -270,7 +315,9 @@ export function EncounterMatrixModal({
           <>
             {/* Mode Tabs */}
             <div
-              className="grid grid-cols-2 gap-1.5 border-b px-4 py-2.5 sm:px-5"
+              className={`grid gap-1.5 border-b px-4 py-2.5 sm:px-5 ${
+                rules ? 'grid-cols-3' : 'grid-cols-2'
+              }`}
               style={{ borderColor: 'var(--border-subtle)' }}
             >
               <button
@@ -305,6 +352,23 @@ export function EncounterMatrixModal({
                 <Grid3X3 className="h-3.5 w-3.5" />
                 <span>Matrices ({sortedMatrices.length})</span>
               </button>
+              {rules && (
+                <button
+                  type="button"
+                  onClick={() => setTab('rules')}
+                  className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition-colors"
+                  style={{
+                    backgroundColor:
+                      tab === 'rules' ? 'var(--accent-primary)' : 'var(--bg-elevated)',
+                    borderColor:
+                      tab === 'rules' ? 'var(--accent-primary)' : 'var(--border-subtle)',
+                    color: tab === 'rules' ? '#ffffff' : 'var(--text-primary)',
+                  }}
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  <span>Rules</span>
+                </button>
+              )}
             </div>
 
             {/* Scrollable Body */}
@@ -874,6 +938,104 @@ export function EncounterMatrixModal({
                       )}
                     </div>
                   )}
+                </div>
+              )}
+
+              {tab === 'rules' && rules && (
+                <div className="space-y-3.5">
+                  <div
+                    className="rounded-xl border p-4"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-subtle)',
+                    }}
+                  >
+                    <h3
+                      className="font-display text-base font-bold"
+                      style={{ color: 'var(--accent-primary)' }}
+                    >
+                      {rules.title}
+                    </h3>
+                    {rules.intro && (
+                      <p
+                        className="mt-2 text-sm leading-relaxed"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        {rules.intro}
+                      </p>
+                    )}
+                    {rules.goldenRule && (
+                      <p
+                        className="mt-3 rounded-lg border px-3 py-2 text-xs font-semibold"
+                        style={{
+                          backgroundColor: 'var(--accent-gold-soft)',
+                          borderColor: 'var(--accent-gold)',
+                          color: 'var(--text-primary)',
+                        }}
+                      >
+                        {rules.goldenRule}
+                      </p>
+                    )}
+                  </div>
+
+                  {rules.sections.map((section) => (
+                    <div
+                      key={section.heading}
+                      className="rounded-xl border p-3.5"
+                      style={{
+                        backgroundColor: 'var(--bg-elevated)',
+                        borderColor: 'var(--border-subtle)',
+                      }}
+                    >
+                      <h4
+                        className="font-display text-sm font-bold"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        {section.heading}
+                      </h4>
+                      <div className="mt-1.5 space-y-2">
+                        {section.body.map((para, idx) => (
+                          <p
+                            key={`${section.heading}-${idx}`}
+                            className="text-sm leading-relaxed"
+                            style={{ color: 'var(--text-secondary)' }}
+                          >
+                            {para}
+                          </p>
+                        ))}
+                      </div>
+                      {section.table && section.table.rows.length > 0 && (
+                        <div className="mt-3 overflow-x-auto rounded-lg border" style={{ borderColor: 'var(--border-subtle)' }}>
+                          <table className="w-full text-left text-xs">
+                            <thead style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-muted)' }}>
+                              <tr>
+                                {section.table.headers.map((header) => (
+                                  <th key={header} className="px-3 py-2 font-bold uppercase tracking-wide">
+                                    {header}
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+                              {section.table.rows.map((row, rIdx) => (
+                                <tr key={`${section.heading}-r-${rIdx}`} style={{ backgroundColor: 'var(--bg-page)' }}>
+                                  {row.map((cell, cIdx) => (
+                                    <td
+                                      key={`${section.heading}-r-${rIdx}-c-${cIdx}`}
+                                      className="px-3 py-1.5 font-semibold"
+                                      style={{ color: 'var(--text-primary)' }}
+                                    >
+                                      {cell}
+                                    </td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
               )}
             </div>

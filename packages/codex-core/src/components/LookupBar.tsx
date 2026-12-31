@@ -50,17 +50,40 @@ export function LookupBar({
     autoJumpFixedLength = 4,
     quickJumpIds,
     lookupPlaceholder,
+    lookupPrefixToggle,
   } = useCodexConfig();
 
   const [query, setQuery] = useState('');
   const [focused, setFocused] = useState(false);
   const [searchMode, setSearchMode] = useState<'numeric' | 'text'>('numeric');
+  const [prefixActive, setPrefixActive] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLFormElement>(null);
   const pointerDownInsideRef = useRef(false);
   const blurTimeoutRef = useRef<number | null>(null);
 
   const isNumeric = searchMode === 'numeric';
+
+  const hasPrefixedEntries = useMemo(() => {
+    if (!lookupPrefixToggle) return false;
+    const prefixLower = lookupPrefixToggle.prefix.toLowerCase();
+    return Object.keys(dataset.entries).some((id) =>
+      id.toLowerCase().startsWith(prefixLower),
+    );
+  }, [dataset.entries, lookupPrefixToggle]);
+
+  useEffect(() => {
+    if (!hasPrefixedEntries && prefixActive) {
+      setPrefixActive(false);
+    }
+  }, [hasPrefixedEntries, prefixActive]);
+
+  const effectivePrefix =
+    isNumeric && hasPrefixedEntries && prefixActive && lookupPrefixToggle
+      ? lookupPrefixToggle.prefix
+      : '';
+  const effectiveQuery =
+    effectivePrefix && query ? `${effectivePrefix}${query}` : query;
 
   useEffect(() => {
     return () => {
@@ -82,30 +105,36 @@ export function LookupBar({
   }, [focused]);
 
   const suggestions = useMemo(() => {
-    if (!query.trim()) return [];
+    if (!effectiveQuery.trim()) return [];
     return isNumeric
-      ? searchEntriesById(dataset, query, 8, normalizeEntryId)
-      : searchTales(dataset, query, 8, normalizeEntryId);
-  }, [dataset, isNumeric, normalizeEntryId, query]);
+      ? searchEntriesById(dataset, effectiveQuery, 8, normalizeEntryId)
+      : searchTales(dataset, effectiveQuery, 8, normalizeEntryId);
+  }, [dataset, effectiveQuery, isNumeric, normalizeEntryId]);
 
   const nearestMatches = useMemo(() => {
-    if (!isNumeric || !query || getTaleEntry(dataset, query)) {
+    if (!isNumeric || !effectiveQuery || getTaleEntry(dataset, effectiveQuery)) {
       return [];
     }
-    if (autoJumpMode === 'fixed-length' && query.length !== autoJumpFixedLength) {
+    if (
+      !effectivePrefix &&
+      autoJumpMode === 'fixed-length' &&
+      query.length !== autoJumpFixedLength
+    ) {
       return [];
     }
     if (autoJumpMode !== 'fixed-length' && suggestions.length > 0) {
       return [];
     }
-    return findNearestEntries(dataset, query, 3, normalizeEntryId);
+    return findNearestEntries(dataset, effectiveQuery, 3, normalizeEntryId);
   }, [
     autoJumpFixedLength,
     autoJumpMode,
     dataset,
+    effectivePrefix,
+    effectiveQuery,
     isNumeric,
     normalizeEntryId,
-    query,
+    query.length,
     suggestions.length,
   ]);
 
@@ -119,7 +148,7 @@ export function LookupBar({
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-    const trimmed = normalizeEntryId(query);
+    const trimmed = normalizeEntryId(effectiveQuery);
     if (!trimmed) return;
 
     if (getTaleEntry(dataset, trimmed)) {
@@ -158,16 +187,34 @@ export function LookupBar({
   };
 
   const handleQueryChange = (rawValue: string) => {
-    const nextValue = isNumeric ? rawValue.replace(/\D/g, '') : rawValue;
-    setQuery(nextValue);
+    if (isNumeric) {
+      let activePfx = effectivePrefix;
+      let remainder = rawValue;
+      if (
+        hasPrefixedEntries &&
+        lookupPrefixToggle &&
+        !prefixActive &&
+        rawValue.trim().toUpperCase().startsWith(lookupPrefixToggle.prefix.toUpperCase())
+      ) {
+        setPrefixActive(true);
+        activePfx = lookupPrefixToggle.prefix;
+        remainder = rawValue.trim().slice(lookupPrefixToggle.prefix.length);
+      }
+      const nextDigits = remainder.replace(/\D/g, '');
+      setQuery(nextDigits);
 
-    if (
-      isNumeric &&
-      autoJumpOnExactMatch &&
-      shouldAutoJump(dataset, nextValue, autoJumpMode, autoJumpFixedLength)
-    ) {
-      finishNavigation(nextValue);
+      const candidateId = activePfx && nextDigits ? `${activePfx}${nextDigits}` : nextDigits;
+      if (
+        autoJumpOnExactMatch &&
+        candidateId &&
+        shouldAutoJump(dataset, candidateId, autoJumpMode, autoJumpFixedLength)
+      ) {
+        finishNavigation(candidateId);
+      }
+      return;
     }
+
+    setQuery(rawValue);
   };
 
   const toggleSearchMode = () => {
@@ -176,7 +223,17 @@ export function LookupBar({
       setSearchMode(nextMode);
       if (nextMode === 'numeric') {
         setQuery((prev) => prev.replace(/\D/g, ''));
+      } else {
+        setPrefixActive(false);
       }
+    });
+    inputRef.current?.focus();
+  };
+
+  const togglePrefixMode = () => {
+    flushSync(() => {
+      setPrefixActive((prev) => !prev);
+      setQuery((prev) => prev.replace(/\D/g, ''));
     });
     inputRef.current?.focus();
   };
@@ -184,16 +241,18 @@ export function LookupBar({
   const backLabel =
     canGoBack && previousId ? `Go back to ${formatEntryLabel(previousId)}` : 'Go back';
 
-  const hasExactNumericMatch = isNumeric && Boolean(getTaleEntry(dataset, query));
+  const hasExactNumericMatch =
+    isNumeric && Boolean(effectiveQuery) && Boolean(getTaleEntry(dataset, effectiveQuery));
   const showEmptyQuickPanel = focused && !query.trim();
   const showSuggestions = focused && query.trim().length > 0 && suggestions.length > 0;
   const showNotFoundInline =
     focused &&
     isNumeric &&
     suggestions.length === 0 &&
-    (autoJumpMode === 'fixed-length'
+    (autoJumpMode === 'fixed-length' && !effectivePrefix
       ? query.length >= autoJumpFixedLength
       : query.length > 0);
+  const showPrefixToggle = isNumeric && hasPrefixedEntries && Boolean(lookupPrefixToggle);
 
   return (
     <div
@@ -244,7 +303,37 @@ export function LookupBar({
             noValidate
             className="relative flex-1"
           >
-            {isNumeric ? (
+            {showPrefixToggle && lookupPrefixToggle ? (
+              <button
+                type="button"
+                onPointerDown={(e) => e.preventDefault()}
+                onClick={togglePrefixMode}
+                aria-pressed={prefixActive}
+                aria-label={
+                  lookupPrefixToggle.ariaLabel ??
+                  `Toggle ${lookupPrefixToggle.label} prefix`
+                }
+                title={
+                  prefixActive
+                    ? `Switch to standard paragraph lookup`
+                    : `Switch to ${lookupPrefixToggle.label} lookup`
+                }
+                className="absolute left-1.5 top-1/2 inline-flex h-7 min-w-8 -translate-y-1/2 items-center justify-center rounded-lg border px-1.5 text-[11px] font-extrabold tracking-wide transition-colors"
+                style={{
+                  backgroundColor: prefixActive
+                    ? 'var(--accent-gold-soft)'
+                    : 'var(--bg-elevated)',
+                  borderColor: prefixActive
+                    ? 'var(--accent-gold)'
+                    : 'var(--border-subtle)',
+                  color: prefixActive
+                    ? 'var(--accent-primary)'
+                    : 'var(--text-muted)',
+                }}
+              >
+                {prefixActive ? lookupPrefixToggle.label : '#'}
+              </button>
+            ) : isNumeric ? (
               <Hash
                 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2"
                 style={{ color: 'var(--text-muted)' }}
@@ -269,11 +358,23 @@ export function LookupBar({
               onChange={(e) => handleQueryChange(e.target.value)}
               onFocus={handleFocus}
               onBlur={handleBlur}
-              placeholder={isNumeric ? lookupPlaceholder : 'Search text...'}
-              aria-label={isNumeric ? 'Lookup entry number' : 'Search tales by text or title'}
-              className={`h-10 w-full rounded-xl border pl-9 text-base outline-none transition-colors ${
-                query ? 'pr-20' : 'pr-14'
-              }`}
+              placeholder={
+                isNumeric
+                  ? effectivePrefix && lookupPrefixToggle
+                    ? lookupPrefixToggle.placeholder
+                    : lookupPlaceholder
+                  : 'Search text...'
+              }
+              aria-label={
+                isNumeric
+                  ? effectivePrefix && lookupPrefixToggle
+                    ? `Lookup ${lookupPrefixToggle.placeholder}`
+                    : 'Lookup entry number'
+                  : 'Search tales by text or title'
+              }
+              className={`h-10 w-full rounded-xl border text-base outline-none transition-colors ${
+                showPrefixToggle ? 'pl-12' : 'pl-9'
+              } ${query ? 'pr-20' : 'pr-14'}`}
               style={{
                 backgroundColor: 'var(--bg-surface)',
                 borderColor: focused ? 'var(--accent-gold)' : 'var(--border-subtle)',
@@ -432,7 +533,7 @@ export function LookupBar({
                 {showNotFoundInline && (
                   <div className="space-y-2 p-1.5">
                     <p className="text-xs font-semibold" style={{ color: 'var(--danger-text)' }}>
-                      No entry {formatEntryLabel(query)} in loaded codex
+                      No entry {formatEntryLabel(effectiveQuery)} in loaded codex
                     </p>
                     {nearestMatches.length > 0 && (
                       <div>

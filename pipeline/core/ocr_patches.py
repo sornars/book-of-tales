@@ -19,6 +19,7 @@ def load_ocr_patches(path: Path) -> dict[str, list[dict]]:
 def apply_ocr_patches(
     pages: list[dict],
     patches_by_page: dict[str, list[dict]],
+    page_key_field: str = "pdfPage",
 ) -> tuple[list[dict], dict]:
     """Apply page-keyed `{old, new}` patches cleanly and idempotently without mutating inputs."""
     applied = 0
@@ -31,7 +32,7 @@ def apply_ocr_patches(
 
     for page in pages:
         page_copy = dict(page)
-        page_key = str(page_copy.get("pdfPage", ""))
+        page_key = str(page_copy.get(page_key_field, ""))
         rules = patches_by_page.get(page_key, [])
 
         if rules:
@@ -48,7 +49,7 @@ def apply_ocr_patches(
 
                 if not old:
                     unmatched += 1
-                    warnings.append(f"OCR patch on pdfPage {page_key}{label} has empty 'old' string.")
+                    warnings.append(f"OCR patch on {page_key_field} {page_key}{label} has empty 'old' string.")
                     continue
 
                 if cols is not None:
@@ -81,7 +82,7 @@ def apply_ocr_patches(
                     else:
                         unmatched += 1
                         warnings.append(
-                            f"OCR patch on pdfPage {page_key}{label} did not match any column."
+                            f"OCR patch on {page_key_field} {page_key}{label} did not match any column."
                         )
                 else:
                     body = str(text or "")
@@ -94,7 +95,7 @@ def apply_ocr_patches(
                         else:
                             unmatched += 1
                             warnings.append(
-                                f"OCR patch on pdfPage {page_key}{label} did not match page text."
+                                f"OCR patch on {page_key_field} {page_key}{label} did not match page text."
                             )
                     else:
                         if new and new in body:
@@ -105,7 +106,7 @@ def apply_ocr_patches(
                         else:
                             unmatched += 1
                             warnings.append(
-                                f"OCR patch on pdfPage {page_key}{label} did not match page text."
+                                f"OCR patch on {page_key_field} {page_key}{label} did not match page text."
                             )
 
             if cols is not None:
@@ -121,7 +122,7 @@ def apply_ocr_patches(
         if page_key not in seen_page_keys and rules:
             unmatched += len(rules)
             warnings.append(
-                f"OCR patch references missing pdfPage {page_key} ({len(rules)} rule(s))."
+                f"OCR patch references missing {page_key_field} {page_key} ({len(rules)} rule(s))."
             )
 
     summary = {

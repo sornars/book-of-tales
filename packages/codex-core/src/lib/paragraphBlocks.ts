@@ -342,6 +342,26 @@ export function groupParagraphBlocks(paragraphs: string[]): GroupedParagraphItem
   return items;
 }
 
+export function stripTrailingChoiceDestination(
+  text: string,
+  targetId: string,
+): string {
+  const trimmed = text.trim();
+  const safeTarget = targetId.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (!safeTarget) {
+    return trimmed;
+  }
+
+  const phraseRe = new RegExp(
+    `[,;:\\s—–-]*\\b(?:go\\s+to|turn(?:\\s+immediately)?\\s+to|see(?:\\s+also)?|read)\\s+(?:paragraph|para\\.?)\\s+#?${safeTarget}\\s*\\.?$`,
+    'i',
+  );
+  const parenRe = new RegExp(`\\s*\\(\\s*#?${safeTarget}\\s*\\)\\s*\\.?$`, 'i');
+
+  const cleaned = trimmed.replace(phraseRe, '').replace(parenRe, '').trim();
+  return cleaned || trimmed;
+}
+
 export function extractLeadingHeading(
   paragraphs: string[],
   existingTitle?: string,

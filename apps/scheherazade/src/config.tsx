@@ -1,7 +1,8 @@
-import { Compass } from 'lucide-react';
+import { Compass, ScrollText } from 'lucide-react';
 import type { GameConfig } from '@book-of-tales/core';
 import { ArabianOutcomeAssist, ArabianContextBar, ArabianAssistProvider } from './assist/ArabianAssist';
 import { EncounterMatrixModal } from './assist/EncounterMatrixModal';
+import { SoloQuestsModal } from './assist/SoloQuestsModal';
 import { ArabianHomeView } from './components/ArabianHomeView';
 import { ArabianRewardPill } from './components/ArabianRewardPill';
 import {
@@ -9,7 +10,11 @@ import {
   ArabesqueSectionDivider,
 } from './components/ArabesqueOrnaments';
 import { SAMPLE_TALES } from './data/sampleTales';
-import { normalizeArabianEntryId, tokenizeArabianRefs } from './lib/arabianRefs';
+import {
+  isSoloEntryId,
+  normalizeArabianEntryId,
+  tokenizeArabianRefs,
+} from './lib/arabianRefs';
 
 export const scheherazadeConfig: GameConfig = {
   gameId: 'arabian',
@@ -30,14 +35,20 @@ export const scheherazadeConfig: GameConfig = {
     candlelight: 'Starlit',
   },
   normalizeEntryId: normalizeArabianEntryId,
-  formatEntryLabel: (id: string) => `#${id}`,
+  formatEntryLabel: (id: string) => (isSoloEntryId(id) ? id : `#${id}`),
   tokenizeRefs: tokenizeArabianRefs,
   autoJumpMode: 'unique-prefix',
   autoJumpSettingLabel: 'Auto-jump on unique prefix',
   autoJumpSettingDescription:
-    'Jump immediately when typed digits uniquely match one paragraph (174–2600).',
+    'Jump immediately when typed digits uniquely match one paragraph (174–2600 or SQ100–SQ1599).',
   quickJumpIds: [],
   lookupPlaceholder: 'Paragraph #',
+  lookupPrefixToggle: {
+    prefix: 'SQ',
+    label: 'SQ',
+    placeholder: 'Solo #',
+    ariaLabel: 'Toggle Solo Quest (SQ) lookup prefix',
+  },
   pageLabelPrefix: 'Book p.',
   bookmarkNotePlaceholder: 'Story, quest, or encounter note...',
   sampleNotFoundHelp: (
@@ -57,6 +68,13 @@ export const scheherazadeConfig: GameConfig = {
     SectionDivider: ArabesqueSectionDivider,
   },
   extraHeaderTools: [
+    {
+      id: 'solo-quests',
+      label: 'Solo Quests',
+      ariaLabel: 'Open Solo Quests and Milestones',
+      icon: ScrollText,
+      render: (props) => <SoloQuestsModal {...props} />,
+    },
     {
       id: 'encounter-matrix',
       label: 'Encounters & Matrices',

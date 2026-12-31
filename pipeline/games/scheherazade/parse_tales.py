@@ -843,6 +843,7 @@ def parse_directory(
     out_report: Path,
     matrices_json: Path | None = None,
     patches_file: Path | None = None,
+    solo_tales_json: Path | None = None,
 ) -> dict:
     effective_patches = patches_file if patches_file is not None else (ocr_dir.parent / "ocr_patches.json")
     patch_summary: dict | None = None
@@ -885,6 +886,32 @@ def parse_directory(
         report["encounterTableCount"] = len(dataset["extras"]["encounterTables"])
         report["reactionMatrixCount"] = len(dataset["extras"]["reactionMatrices"])
 
+    effective_solo = (
+        solo_tales_json
+        if solo_tales_json is not None
+        else (ocr_dir.parent / "solo_tales.json")
+    )
+    if effective_solo.is_file():
+        solo_data = json.loads(effective_solo.read_text(encoding="utf-8"))
+        solo_entries = solo_data.get("entries", {})
+        if isinstance(solo_entries, dict):
+            for solo_id, solo_entry in solo_entries.items():
+                if solo_id in dataset["entries"]:
+                    report["warnings"] = list(report.get("warnings", [])) + [
+                        f"Duplicate entry ID '{solo_id}' when merging solo_tales.json."
+                    ]
+                    report["warningCount"] = int(report.get("warningCount", 0)) + 1
+                dataset["entries"][solo_id] = solo_entry
+            dataset["meta"]["entryCount"] = len(dataset["entries"])
+            report["soloEntryCount"] = len(solo_entries)
+            report["entryCount"] = len(dataset["entries"])
+        solo_quests = solo_data.get("extras", {}).get("soloQuests", [])
+        if isinstance(solo_quests, list) and solo_quests:
+            if not isinstance(dataset.get("extras"), dict):
+                dataset["extras"] = {}
+            dataset["extras"]["soloQuests"] = solo_quests
+            report["soloQuestCount"] = len(solo_quests)
+
     out_tales.parent.mkdir(parents=True, exist_ok=True)
     out_report.parent.mkdir(parents=True, exist_ok=True)
     out_tales.write_text(json.dumps(dataset, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -920,6 +947,12 @@ def main() -> None:
         help="Optional ocr_patches.json (defaults to <ocr-dir>/../ocr_patches.json if present).",
     )
     parser.add_argument(
+        "--solo-tales",
+        type=Path,
+        default=None,
+        help="Optional solo_tales.json to merge into entries and extras.soloQuests (defaults to <ocr-dir>/../solo_tales.json if present).",
+    )
+    parser.add_argument(
         "--upload",
         action="store_true",
         help="Upload scheherazade/tales.json to private R2 if changed.",
@@ -932,6 +965,7 @@ def main() -> None:
         out_report=args.out_report,
         matrices_json=args.matrices_json,
         patches_file=args.patches_file,
+        solo_tales_json=args.solo_tales,
     )
     print(json.dumps(report, indent=2))
 

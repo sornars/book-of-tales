@@ -5,6 +5,7 @@ import type { SpeechReaderState } from '../hooks/useSpeechReader';
 import {
   extractLeadingHeading,
   extractMatchedChoiceOutcomes,
+  stripTrailingChoiceDestination,
 } from '../lib/paragraphBlocks';
 import { SPEECH_RATE_PRESETS, buildEntrySpeechChunks } from '../lib/speech';
 import { findNearestEntries } from '../lib/talesLoader';
@@ -98,7 +99,10 @@ export function TaleView({
             paragraphs: matchedChoices
               ? matchedChoices.narrativeParagraphs
               : bodyParagraphs,
-            choices: entry.choices,
+            choices: entry.choices.map((c) => ({
+              ...c,
+              text: stripTrailingChoiceDestination(c.text, c.targetId),
+            })),
             skillPrompt: entry.skillPrompt,
           })
         : [],
@@ -486,15 +490,20 @@ export function TaleView({
                       </span>
                     )}
                     <span className="font-serif-tale text-base italic leading-snug sm:text-lg">
-                      {choice.text}
+                      <LinkedText
+                        text={stripTrailingChoiceDestination(choice.text, choice.targetId)}
+                        availableIds={availableIds}
+                        onNavigate={onNavigate}
+                        interactiveRefs={false}
+                      />
                     </span>
                   </div>
 
                   <span
-                    className="inline-flex shrink-0 items-center gap-1 rounded-md border px-2.5 py-1 font-sans text-xs font-bold"
+                    className="inline-flex shrink-0 items-center gap-1 rounded-md border px-2.5 py-1 font-sans text-xs font-bold leading-none"
                     style={{
                       backgroundColor: targetAvailable
-                        ? 'var(--accent-primary)'
+                        ? 'var(--ref-link-bg, var(--accent-primary))'
                         : 'var(--bg-surface)',
                       borderColor: targetAvailable
                         ? 'var(--accent-gold)'

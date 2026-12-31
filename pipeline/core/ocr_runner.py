@@ -515,6 +515,10 @@ class DailyQuotaExceededError(RuntimeError):
     """Raised when the Gemini API daily request quota is exhausted."""
 
 
+class RecitationBlockedError(RuntimeError):
+    """Raised when Gemini blocks OCR output with finish_reason=RECITATION."""
+
+
 def ocr_with_gemini(
     image_path: Path,
     model_name: str,
@@ -551,10 +555,16 @@ def ocr_with_gemini(
                     cand = response.candidates[0] if getattr(response, "candidates", None) else None
                     finish_reason = getattr(cand, "finish_reason", None)
                     prompt_feedback = getattr(response, "prompt_feedback", None)
+                    if "recitation" in str(finish_reason).lower():
+                        raise RecitationBlockedError(
+                            f"Gemini blocked OCR due to recitation (finish_reason={finish_reason}, prompt_feedback={prompt_feedback})"
+                        )
                     raise RuntimeError(
                         f"Gemini returned empty OCR text (finish_reason={finish_reason}, prompt_feedback={prompt_feedback})"
                     )
                 return text
+            except RecitationBlockedError:
+                raise
             except Exception as exc:
                 msg = str(exc).lower()
                 if (
@@ -568,7 +578,6 @@ def ocr_with_gemini(
                     raise DailyQuotaExceededError(str(exc)) from exc
                 if (
                     ("400" in msg or "invalid_argument" in msg)
-                    and ("thinking" in msg or "thinking_budget" in msg or "thinking_level" in msg)
                     and config_idx + 1 < len(configs)
                 ):
                     config_idx += 1

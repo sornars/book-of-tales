@@ -3,12 +3,15 @@ import {
   Compass,
   FileUp,
   History,
+  ScrollText,
   Search,
   Sparkles,
 } from 'lucide-react';
 import { useMemo } from 'react';
 import type { HomeViewRenderProps } from '@book-of-tales/core';
 import { extractArabianExtras } from '../lib/arabianMatrices';
+import { isSoloEntryId } from '../lib/arabianRefs';
+import { extractSoloQuests } from '../lib/soloQuests';
 import {
   ArabesqueCornerFiligree,
   ArabesqueSectionDivider,
@@ -24,6 +27,7 @@ export function ArabianHomeView({
 }: HomeViewRenderProps) {
   const isSample = dataset.meta.source === 'sample';
   const extras = useMemo(() => extractArabianExtras(dataset), [dataset]);
+  const soloQuests = useMemo(() => extractSoloQuests(dataset), [dataset]);
   const tableCount = extras ? Object.keys(extras.encounterTables).length : 0;
   const matrixCount = extras ? Object.keys(extras.reactionMatrices).length : 0;
 
@@ -128,6 +132,18 @@ export function ArabianHomeView({
               {matrixCount} Matrices (A–O)
             </span>
           )}
+          {soloQuests.length > 0 && (
+            <span
+              className="rounded-full border px-3 py-1 text-xs font-semibold"
+              style={{
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              {soloQuests.length} Solo Quests
+            </span>
+          )}
         </div>
 
         {/* Primary Actions */}
@@ -160,15 +176,32 @@ export function ArabianHomeView({
               )}
             </>
           ) : (
-            <button
-              type="button"
-              onClick={() => onOpenTool('encounter-matrix')}
-              className="inline-flex min-h-12 items-center gap-2 rounded-xl px-6 py-3 text-sm font-bold text-white shadow-sm transition-opacity hover:opacity-90"
-              style={{ backgroundColor: 'var(--accent-primary)' }}
-            >
-              <Compass className="h-4 w-4" />
-              <span>Open Encounters &amp; Matrices</span>
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => onOpenTool('encounter-matrix')}
+                className="inline-flex min-h-12 items-center gap-2 rounded-xl px-6 py-3 text-sm font-bold text-white shadow-sm transition-opacity hover:opacity-90"
+                style={{ backgroundColor: 'var(--accent-primary)' }}
+              >
+                <Compass className="h-4 w-4" />
+                <span>Open Encounters &amp; Matrices</span>
+              </button>
+              {soloQuests.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onOpenTool('solo-quests')}
+                  className="inline-flex min-h-12 items-center gap-2 rounded-xl border px-5 py-3 text-sm font-bold transition-opacity hover:opacity-90"
+                  style={{
+                    backgroundColor: 'var(--accent-gold-soft)',
+                    borderColor: 'var(--accent-gold)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <ScrollText className="h-4 w-4" />
+                  <span>Solo Quests &amp; Milestones</span>
+                </button>
+              )}
+            </>
           )}
         </div>
 
@@ -238,7 +271,7 @@ export function ArabianHomeView({
                       style={{ color: 'var(--text-muted)' }}
                     />
                   )}
-                  <span>#{id}</span>
+                  <span>{isSoloEntryId(id) ? id : `#${id}`}</span>
                 </button>
               ))}
             </div>
@@ -267,6 +300,12 @@ export function ArabianHomeView({
           <span>
             Rewards: <strong>D</strong> Destiny · <strong>S</strong> Story ·{' '}
             <strong>W±</strong> Wealth
+            {soloQuests.length > 0 && (
+              <>
+                {' '}
+                · <strong>Q±</strong> Quest
+              </>
+            )}
           </span>
         </p>
       </div>

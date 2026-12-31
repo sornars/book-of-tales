@@ -2,12 +2,20 @@ import type { ComponentType, ReactNode } from 'react';
 import type { BookmarkItem, TaleOutcome, TalesDataset } from './tale';
 
 export interface TextSegment {
-  type: 'text' | 'ref';
+  type: 'text' | 'ref' | 'highlight';
   value: string;
   id?: string;
+  variant?: 'treasure' | 'skill' | 'status';
 }
 
 export type AutoJumpMode = 'fixed-length' | 'unique-prefix' | 'manual';
+
+export interface LookupPrefixToggle {
+  prefix: string;
+  label: string;
+  placeholder: string;
+  ariaLabel?: string;
+}
 
 export interface ExtraHeaderToolRenderProps {
   dataset: TalesDataset;
@@ -110,6 +118,7 @@ export interface GameConfig {
   autoJumpSettingDescription?: string;
   quickJumpIds: string[];
   lookupPlaceholder: string;
+  lookupPrefixToggle?: LookupPrefixToggle;
   pageLabelPrefix?: string;
   bookmarkNotePlaceholder?: string;
   sampleNotFoundHelp?: ReactNode;

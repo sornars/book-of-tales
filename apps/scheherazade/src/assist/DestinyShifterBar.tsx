@@ -10,6 +10,7 @@ import {
   shiftParagraphId,
   type DestinyDieFace,
 } from './arabianDice';
+import { isSoloEntryId } from '../lib/arabianRefs';
 
 const FACES: Array<{
   face: DestinyDieFace;
@@ -32,7 +33,7 @@ export function DestinyShifterBar({
     setRolledFace(null);
   }, [activeId]);
 
-  if (!activeId) {
+  if (!activeId || isSoloEntryId(activeId)) {
     return null;
   }
 

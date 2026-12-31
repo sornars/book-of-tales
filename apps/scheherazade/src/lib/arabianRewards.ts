@@ -1,9 +1,24 @@
+import {
+  classifySkillReward,
+  classifyStatusReward,
+  classifyTreasureReward,
+} from './arabianTreasures';
+
 export type ArabianRewardKind =
   | 'destiny'
   | 'story'
   | 'wealth-gain'
   | 'wealth-loss'
   | 'wealth-set'
+  | 'quest-gain'
+  | 'quest-loss'
+  | 'milestone'
+  | 'treasure'
+  | 'treasure-loss'
+  | 'skill'
+  | 'skill-loss'
+  | 'status'
+  | 'status-loss'
   | 'other';
 
 export interface ClassifiedArabianReward {
@@ -58,6 +73,62 @@ export function classifyArabianReward(reward: string): ClassifiedArabianReward {
       kind: 'wealth-set',
       code: `W=${level}`,
       detail: `Wealth → ${level}`,
+    };
+  }
+
+  const questMatch = /^Q\s*([+-]?\d+)$/i.exec(trimmed);
+  if (questMatch) {
+    const rawNum = questMatch[1];
+    const isLoss = rawNum.startsWith('-');
+    const signed = isLoss || rawNum.startsWith('+') ? rawNum : `+${rawNum}`;
+    return {
+      kind: isLoss ? 'quest-loss' : 'quest-gain',
+      code: `Q${signed}`,
+      detail: `Quest ${signed}`,
+    };
+  }
+
+  const milestoneMatch = /^Milestone\s+(\d+)\s*:\s*(.+)$/i.exec(trimmed);
+  if (milestoneMatch) {
+    const num = milestoneMatch[1];
+    const location = milestoneMatch[2].trim();
+    return {
+      kind: 'milestone',
+      code: `Milestone ${num}: ${location}`,
+      detail: `Place Milestone ${num} marker at ${location}`,
+    };
+  }
+
+  const treasureMatch = classifyTreasureReward(trimmed);
+  if (treasureMatch) {
+    return {
+      kind: treasureMatch.isLoss ? 'treasure-loss' : 'treasure',
+      code: treasureMatch.display,
+      detail: treasureMatch.isLoss
+        ? `Lose Treasure: ${treasureMatch.label}`
+        : `Treasure: ${treasureMatch.label}`,
+    };
+  }
+
+  const skillMatch = classifySkillReward(trimmed);
+  if (skillMatch) {
+    return {
+      kind: skillMatch.isLoss ? 'skill-loss' : 'skill',
+      code: skillMatch.display,
+      detail: skillMatch.isLoss
+        ? `Lose Skill: ${skillMatch.label}`
+        : `Skill: ${skillMatch.label}`,
+    };
+  }
+
+  const statusMatch = classifyStatusReward(trimmed);
+  if (statusMatch) {
+    return {
+      kind: statusMatch.isLoss ? 'status-loss' : 'status',
+      code: statusMatch.display,
+      detail: statusMatch.isLoss
+        ? `Lose Status: ${statusMatch.label}`
+        : `Status: ${statusMatch.label}`,
     };
   }
 

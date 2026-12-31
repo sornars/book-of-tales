@@ -197,6 +197,36 @@ describe('findNearestEntries', () => {
   it('returns empty array for non-numeric targets', () => {
     expect(findNearestEntries(TEST_TALES, 'epilogue', 3)).toEqual([]);
   });
+
+  it('supports alpha-prefixed numeric IDs for search, auto-jump, and nearest matches', () => {
+    const soloDataset: TalesDataset = {
+      meta: {
+        gameId: 'arabian',
+        title: 'Solo Test',
+        source: 'extracted',
+        entryCount: 4,
+        generatedAt: '2026-01-01T00:00:00.000Z',
+      },
+      entries: {
+        SQ100: { id: 'SQ100', page: 4, paragraphs: [], choices: [], outcomes: [] },
+        SQ101: { id: 'SQ101', page: 4, paragraphs: [], choices: [], outcomes: [] },
+        SQ109: { id: 'SQ109', page: 7, paragraphs: [], choices: [], outcomes: [] },
+        SQ1000: { id: 'SQ1000', page: 96, paragraphs: [], choices: [], outcomes: [] },
+      },
+    };
+    expect(searchEntriesById(soloDataset, 'SQ10').map((e) => e.id)).toEqual([
+      'SQ100',
+      'SQ101',
+      'SQ109',
+      'SQ1000',
+    ]);
+    expect(shouldAutoJump(soloDataset, 'SQ100', 'unique-prefix')).toBe(false);
+    expect(shouldAutoJump(soloDataset, 'SQ101', 'unique-prefix')).toBe(true);
+    expect(findNearestEntries(soloDataset, 'SQ105', 2).map((e) => e.id)).toEqual([
+      'SQ101',
+      'SQ109',
+    ]);
+  });
 });
 
 describe('loadCodexWithOrigin', () => {

@@ -200,6 +200,9 @@ function main() {
         !Array.isArray(extras.reactionMatrices)
           ? Object.keys(extras.reactionMatrices).length
           : undefined;
+      const soloQuestCount = Array.isArray(extras?.soloQuests)
+        ? extras.soloQuests.length
+        : undefined;
 
       const rawMeta = parsed.meta && typeof parsed.meta === 'object' ? parsed.meta : {};
       const uploadedAt = new Date().toISOString();
@@ -209,6 +212,7 @@ function main() {
         entryCount,
         ...(encounterTableCount !== undefined ? { encounterTableCount } : {}),
         ...(reactionMatrixCount !== undefined ? { reactionMatrixCount } : {}),
+        ...(soloQuestCount !== undefined ? { soloQuestCount } : {}),
         generatedAt:
           typeof rawMeta.generatedAt === 'string' && rawMeta.generatedAt
             ? rawMeta.generatedAt
@@ -222,10 +226,15 @@ function main() {
       const tempMetaPath = path.join(tempDir, `${cfg.slug}.meta.json`);
       fs.writeFileSync(tempMetaPath, `${JSON.stringify(metaPayload, null, 2)}\n`, 'utf8');
 
-      const extrasSummary =
-        encounterTableCount !== undefined || reactionMatrixCount !== undefined
-          ? `, tables=${encounterTableCount ?? 0}, matrices=${reactionMatrixCount ?? 0}`
-          : '';
+      const summaryParts = [];
+      if (encounterTableCount !== undefined || reactionMatrixCount !== undefined) {
+        summaryParts.push(`tables=${encounterTableCount ?? 0}`);
+        summaryParts.push(`matrices=${reactionMatrixCount ?? 0}`);
+      }
+      if (soloQuestCount !== undefined) {
+        summaryParts.push(`soloQuests=${soloQuestCount}`);
+      }
+      const extrasSummary = summaryParts.length > 0 ? `, ${summaryParts.join(', ')}` : '';
 
       console.log(
         `[${cfg.slug}] ${entryCount} entries${extrasSummary}, ${rawBuffer.byteLength} bytes, sha256=${sha256.slice(0, 12)}...`,

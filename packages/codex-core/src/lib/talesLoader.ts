@@ -175,6 +175,22 @@ export function searchTales(
   return [...exactMatches, ...prefixMatches, ...contentMatches].slice(0, limit);
 }
 
+const PREFIXED_ID_REGEX = /^([A-Za-z]+)(\d+)$/;
+
+function compareEntryIds(a: string, b: string): number {
+  const matchA = PREFIXED_ID_REGEX.exec(a);
+  const matchB = PREFIXED_ID_REGEX.exec(b);
+  if (
+    matchA &&
+    matchB &&
+    matchA[1].toLowerCase() === matchB[1].toLowerCase()
+  ) {
+    const diff = Number(matchA[2]) - Number(matchB[2]);
+    if (diff !== 0) return diff;
+  }
+  return a.localeCompare(b);
+}
+
 /**
  * Search strictly by entry ID (exact match first, then ID prefix matches)
  * so numeric lookups never match unrelated prose references.
@@ -203,12 +219,12 @@ export function searchEntriesById(
     }
   }
 
-  prefixMatches.sort((a, b) => a.id.localeCompare(b.id));
+  prefixMatches.sort((a, b) => compareEntryIds(a.id, b.id));
   return [...exactMatches, ...prefixMatches].slice(0, limit);
 }
 
 /**
- * Find the numerically closest valid entries when a numbered entry is missing.
+ * Find the numerically closest valid entries when a numbered (or alpha-prefixed numeric) entry is missing.
  */
 export function findNearestEntries(
   dataset: TalesDataset,
@@ -217,6 +233,26 @@ export function findNearestEntries(
   normalizeFn: (input: string) => string = normalizeEntryId,
 ): TaleEntry[] {
   const cleaned = normalizeFn(targetId);
+  const prefixedTarget = PREFIXED_ID_REGEX.exec(cleaned);
+  if (prefixedTarget) {
+    const targetPrefix = prefixedTarget[1].toLowerCase();
+    const targetNum = Number(prefixedTarget[2]);
+    return Object.values(dataset.entries)
+      .filter((entry) => {
+        const m = PREFIXED_ID_REGEX.exec(entry.id);
+        return m !== null && m[1].toLowerCase() === targetPrefix;
+      })
+      .sort((a, b) => {
+        const numA = Number(PREFIXED_ID_REGEX.exec(a.id)![2]);
+        const numB = Number(PREFIXED_ID_REGEX.exec(b.id)![2]);
+        const diffA = Math.abs(numA - targetNum);
+        const diffB = Math.abs(numB - targetNum);
+        if (diffA !== diffB) return diffA - diffB;
+        return compareEntryIds(a.id, b.id);
+      })
+      .slice(0, count);
+  }
+
   if (!/^\d+$/.test(cleaned)) {
     return [];
   }

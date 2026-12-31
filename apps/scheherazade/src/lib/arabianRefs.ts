@@ -1,7 +1,13 @@
 import { defaultNormalizeEntryId, type TextSegment } from '@book-of-tales/core';
+import { splitTextWithTreasureHighlights } from './arabianTreasures';
 
 export const MIN_ARABIAN_PARAGRAPH = 1;
 export const MAX_ARABIAN_PARAGRAPH = 2600;
+export const SOLO_ENTRY_ID_REGEX = /^SQ\d{3,4}$/i;
+
+export function isSoloEntryId(id: string): boolean {
+  return SOLO_ENTRY_ID_REGEX.test(id.trim());
+}
 
 export function isValidArabianParagraphNumber(num: number): boolean {
   return (
@@ -13,6 +19,10 @@ export function isValidArabianParagraphNumber(num: number): boolean {
 
 export function normalizeArabianEntryId(input: string): string {
   const cleaned = defaultNormalizeEntryId(input);
+  const compactSolo = /^SQ\s*(\d{3,4})$/i.exec(cleaned);
+  if (compactSolo) {
+    return `SQ${compactSolo[1]}`;
+  }
   if (/^\d+$/.test(cleaned)) {
     const num = Number(cleaned);
     if (num >= MIN_ARABIAN_PARAGRAPH) {
@@ -23,11 +33,11 @@ export function normalizeArabianEntryId(input: string): string {
 }
 
 const ARABIAN_REF_REGEX =
-  /\b((?:see(?:\s+also)?|go\s+to|turn(?:\s+immediately)?\s+to|read\s+paragraph|paragraph|para\.?)\s+#?)(\d{1,4})\b|\(\s*(#?)(\d{1,4})\s*\)/gi;
+  /\b(SQ\d{3,4})\b|\b((?:see(?:\s+also)?|go\s+to|turn(?:\s+immediately)?\s+to|read\s+paragraph|paragraph|para\.?)\s+#?)(\d{1,4})\b|\(\s*(#?)(\d{1,4})\s*\)/gi;
 
 /**
- * Tokenize Arabian Nights prose into plain text and clickable paragraph references (1–2533).
- * Explicitly avoids matching reward tokens (D1, S2, W+1), dice ranges (1-2, 1d6), or out-of-range numbers.
+ * Tokenize Arabian Nights prose into plain text and clickable paragraph references (1–2600 and SQ###).
+ * Explicitly avoids matching reward tokens (D1, S2, W+1, Q+2), dice ranges (1-2, 1d6), or out-of-range numbers.
  */
 export function tokenizeArabianRefs(text: string): TextSegment[] {
   const segments: TextSegment[] = [];
@@ -46,10 +56,24 @@ export function tokenizeArabianRefs(text: string): TextSegment[] {
 
   ARABIAN_REF_REGEX.lastIndex = 0;
   while ((match = ARABIAN_REF_REGEX.exec(text)) !== null) {
-    const keywordPrefix = match[1];
-    const keywordNum = match[2];
-    const parenHash = match[3];
-    const parenNum = match[4];
+    const soloId = match[1];
+    const keywordPrefix = match[2];
+    const keywordNum = match[3];
+    const parenHash = match[4];
+    const parenNum = match[5];
+
+    if (soloId !== undefined) {
+      if (match.index > lastIndex) {
+        pushText(text.slice(lastIndex, match.index));
+      }
+      segments.push({
+        type: 'ref',
+        value: soloId,
+        id: soloId.toUpperCase(),
+      });
+      lastIndex = match.index + match[0].length;
+      continue;
+    }
 
     const numStr = keywordNum ?? parenNum;
     const numVal = Number(numStr);
@@ -94,5 +118,7 @@ export function tokenizeArabianRefs(text: string): TextSegment[] {
     segments.push({ type: 'text', value: text });
   }
 
-  return segments;
+  return segments.flatMap((segment) =>
+    segment.type === 'text' ? splitTextWithTreasureHighlights(segment.value) : [segment],
+  );
 }

@@ -5,6 +5,7 @@ import {
   extractMatchedChoiceOutcomes,
   groupParagraphBlocks,
   parseRollRange,
+  stripTrailingChoiceDestination,
 } from './paragraphBlocks';
 
 describe('paragraphBlocks', () => {
@@ -239,5 +240,32 @@ describe('paragraphBlocks', () => {
         { id: 's2', label: 'Stealth' },
       ]),
     ).toBeNull();
+  });
+
+  it('strips redundant trailing choice destinations matching targetId', () => {
+    expect(
+      stripTrailingChoiceDestination(
+        'Observe the house to see who comes and goes go to paragraph SQ103',
+        'SQ103',
+      ),
+    ).toBe('Observe the house to see who comes and goes');
+    expect(
+      stripTrailingChoiceDestination(
+        'If your Quest score is 4 or less, go to paragraph SQ729.',
+        'SQ729',
+      ),
+    ).toBe('If your Quest score is 4 or less');
+    expect(
+      stripTrailingChoiceDestination('Follow the caravan (1234)', '1234'),
+    ).toBe('Follow the caravan');
+    expect(
+      stripTrailingChoiceDestination(
+        'When you enter this space again, go to SQ1104',
+        'SQ1104',
+      ),
+    ).toBe('When you enter this space again, go to SQ1104');
+    expect(
+      stripTrailingChoiceDestination('Go to paragraph SQ102', 'SQ102'),
+    ).toBe('Go to paragraph SQ102');
   });
 });

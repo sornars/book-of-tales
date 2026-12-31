@@ -278,6 +278,77 @@ class ScheherazadeParseTalesTests(unittest.TestCase):
         self.assertIn("1", dataset["extras"]["encounterTables"])
         self.assertIn("A", dataset["extras"]["reactionMatrices"])
 
+    def test_parse_directory_auto_merges_adjacent_solo_tales_json(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ocr_dir = root / "ocr"
+            ocr_dir.mkdir()
+            (ocr_dir / "entry_0174.json").write_text(
+                json.dumps(
+                    {
+                        "entryId": "174",
+                        "bookPage": 0,
+                        "text": "You arrive at the city gates.",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (root / "matrices.json").write_text(
+                json.dumps(
+                    {
+                        "encounterTables": {
+                            "1": {"id": "1", "kind": "encounter", "rows": [{"roll": 1, "label": "Merchant", "matrix": "A"}]}
+                        },
+                        "reactionMatrices": {
+                            "A": {"id": "A", "actions": ["Talk"], "rows": [{"label": "Merchant", "cells": [174]}]}
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (root / "solo_tales.json").write_text(
+                json.dumps(
+                    {
+                        "entries": {
+                            "SQ100": {
+                                "id": "SQ100",
+                                "title": "Solo Start",
+                                "page": 4,
+                                "paragraphs": ["Begin quest."],
+                                "choices": [],
+                                "outcomes": [],
+                            }
+                        },
+                        "extras": {
+                            "soloQuests": [
+                                {
+                                    "number": 1,
+                                    "title": "Sample Solo",
+                                    "startPage": 4,
+                                    "startEntryId": "SQ100",
+                                    "deathEntryId": "SQ199",
+                                    "milestones": [],
+                                }
+                            ]
+                        },
+                    }
+                ),
+                encoding="utf-8",
+            )
+            out_tales = root / "tales.json"
+            out_report = root / "parse_report.json"
+
+            report = parse_directory(ocr_dir, out_tales, out_report)
+            dataset = json.loads(out_tales.read_text(encoding="utf-8"))
+
+        self.assertEqual(report["entryCount"], 2)
+        self.assertEqual(report["soloEntryCount"], 1)
+        self.assertEqual(report["soloQuestCount"], 1)
+        self.assertEqual(dataset["meta"]["entryCount"], 2)
+        self.assertIn("174", dataset["entries"])
+        self.assertIn("SQ100", dataset["entries"])
+        self.assertEqual(len(dataset["extras"]["soloQuests"]), 1)
+
     def test_parses_zman_2009_uppercase_outcomes_mandatory_and_rewards(self) -> None:
         pages = [
             {

@@ -25,7 +25,7 @@ export function LinkedText({
           return (
             <span
               key={`hl-${index}`}
-              className="mx-0.5 inline-flex items-center justify-center gap-1 rounded-md border px-1.5 py-1 align-middle font-sans text-[0.82em] font-bold not-italic leading-none tracking-[0.01em]"
+              className="mx-0.5 inline-flex items-center justify-center gap-1 rounded-md border px-1.5 py-1 align-baseline font-sans text-[0.82em] font-bold not-italic leading-none tracking-[0.01em]"
               style={{
                 backgroundColor: isSkill
                   ? 'var(--pill-skill-bg, var(--bg-elevated))'
@@ -44,10 +44,10 @@ export function LinkedText({
                     : 'var(--pill-treasure-text, var(--accent-primary))',
               }}
             >
-              <span aria-hidden="true" className="text-[0.9em] leading-none">
+              <span aria-hidden="true" className="self-center text-[0.9em] leading-none">
                 {isSkill ? '◆' : isStatus ? '◈' : '✦'}
               </span>
-              <span>{segment.value}</span>
+              <span className="self-baseline">{segment.value}</span>
             </span>
           );
         }
@@ -57,7 +57,7 @@ export function LinkedText({
             return (
               <span
                 key={`${segment.id}-${index}`}
-                className="mx-0.5 inline-flex items-center justify-center rounded-md border px-2 py-1 align-middle font-sans text-[max(0.86em,0.75rem)] font-bold not-italic leading-none"
+                className="mx-0.5 inline-flex items-center justify-center rounded-md border px-2 py-1 align-baseline font-sans text-[max(0.86em,0.75rem)] font-bold not-italic leading-none"
                 style={{
                   backgroundColor: isAvailable
                     ? 'var(--ref-link-bg, var(--accent-primary))'
@@ -80,7 +80,7 @@ export function LinkedText({
                   ? `Jump to entry ${segment.id}`
                   : `Jump to entry ${segment.id} (not in current codex)`
               }
-              className="mx-0.5 inline-flex items-center justify-center rounded-md border px-2 py-1 align-middle font-sans text-[max(0.86em,0.75rem)] font-bold leading-none transition-opacity hover:opacity-85"
+              className="mx-0.5 inline-flex items-center justify-center rounded-md border px-2 py-1 align-baseline font-sans text-[max(0.86em,0.75rem)] font-bold leading-none transition-opacity hover:opacity-85"
               style={{
                 backgroundColor: isAvailable
                   ? 'var(--ref-link-bg, var(--accent-primary))'

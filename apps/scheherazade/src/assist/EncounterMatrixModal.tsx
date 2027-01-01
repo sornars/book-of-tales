@@ -1,7 +1,10 @@
 import {
   ArrowLeft,
   ArrowRight,
+  Award,
   BookOpen,
+  ChevronDown,
+  ChevronUp,
   Compass,
   Dices,
   Grid3X3,
@@ -32,6 +35,7 @@ import {
   type ReactionMatrix,
 } from '../lib/arabianMatrices';
 import { resolveEncounterEntity } from '../lib/replaceOther';
+import { findMasterSkillsForMatrixBase } from '../lib/masterSkills';
 
 type ModalTab = 'tables' | 'matrices' | 'rules';
 type TableFilter = 'all' | 'encounter' | 'adjective';
@@ -154,6 +158,8 @@ export function EncounterMatrixModal({
   const [selectedActionIdx, setSelectedActionIdx] = useState<number | null>(null);
   const [destinyFace, setDestinyFace] = useState<DestinyDieFace>('0');
   const [encounterOrigin, setEncounterOrigin] = useState<EncounterOrigin | null>(null);
+  const [masterSkillsOpen, setMasterSkillsOpen] = useState(false);
+  const [selectedMultiSkill, setSelectedMultiSkill] = useState<string | null>(null);
 
   useEffect(() => {
     if (!parsedPayload || !extras) return;
@@ -289,8 +295,28 @@ export function EncounterMatrixModal({
     setEncounterOrigin(null);
   };
 
-  const handleJump = () => {
-    if (!resolvedParagraphId) return;
+  useEffect(() => {
+    setMasterSkillsOpen(false);
+    setSelectedMultiSkill(null);
+  }, [selectedActionIdx, selectedRowIdx, selectedMatrixId, tab]);
+
+  const masterSkills = useMemo(
+    () =>
+      baseParagraph !== null
+        ? findMasterSkillsForMatrixBase(dataset, baseParagraph)
+        : [],
+    [baseParagraph, dataset],
+  );
+
+  const selectedMultiSkillOption = useMemo(
+    () =>
+      selectedMultiSkill
+        ? masterSkills.find((opt) => opt.skill === selectedMultiSkill) ?? null
+        : null,
+    [masterSkills, selectedMultiSkill],
+  );
+
+  const jumpToParagraph = (paragraphId: string) => {
     const resolved =
       activeMatrix && selectedRow
         ? resolveEncounterEntity({
@@ -301,7 +327,7 @@ export function EncounterMatrixModal({
           })
         : null;
     onNavigate(
-      resolvedParagraphId,
+      paragraphId,
       resolved
         ? {
             encounterEntity: resolved.entity,
@@ -310,6 +336,11 @@ export function EncounterMatrixModal({
         : undefined,
     );
     onClose();
+  };
+
+  const handleJump = () => {
+    if (!resolvedParagraphId) return;
+    jumpToParagraph(resolvedParagraphId);
   };
 
   return (
@@ -1018,6 +1049,146 @@ export function EncounterMatrixModal({
                                 <Sparkles className="h-3.5 w-3.5" />
                                 <span>Roll Destiny Die</span>
                               </button>
+                            )}
+                          </div>
+
+                          {/* Collapsible spoiler-safe Master Skills preview */}
+                          <div
+                            className="overflow-hidden rounded-xl border"
+                            style={{
+                              backgroundColor: 'var(--bg-surface)',
+                              borderColor: masterSkillsOpen
+                                ? 'var(--accent-gold)'
+                                : 'var(--border-subtle)',
+                            }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMasterSkillsOpen((prev) => !prev);
+                                setSelectedMultiSkill(null);
+                              }}
+                              aria-expanded={masterSkillsOpen}
+                              className="flex min-h-9 w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-bold transition-opacity hover:opacity-85"
+                              style={{ color: 'var(--text-primary)' }}
+                            >
+                              <span className="inline-flex items-center gap-1.5">
+                                <Award
+                                  className="h-3.5 w-3.5 shrink-0"
+                                  style={{ color: 'var(--accent-primary)' }}
+                                />
+                                <span>Check Master Skills</span>
+                              </span>
+                              {masterSkillsOpen ? (
+                                <ChevronUp
+                                  className="h-4 w-4 shrink-0"
+                                  style={{ color: 'var(--text-muted)' }}
+                                />
+                              ) : (
+                                <ChevronDown
+                                  className="h-4 w-4 shrink-0"
+                                  style={{ color: 'var(--text-muted)' }}
+                                />
+                              )}
+                            </button>
+
+                            {masterSkillsOpen && (
+                              <div
+                                className="space-y-2.5 border-t px-3 py-2.5"
+                                style={{ borderColor: 'var(--border-subtle)' }}
+                              >
+                                {masterSkills.length === 0 ? (
+                                  <p
+                                    className="text-xs leading-relaxed"
+                                    style={{ color: 'var(--text-muted)' }}
+                                  >
+                                    No skills listed across #{baseParagraph - 1}, #{baseParagraph},{' '}
+                                    #{baseParagraph + 1} — roll the Destiny Die.
+                                  </p>
+                                ) : (
+                                  <>
+                                    <p
+                                      className="text-[11px] leading-snug"
+                                      style={{ color: 'var(--text-muted)' }}
+                                    >
+                                      Tap a Master skill you own to jump directly without rolling
+                                      (mandatory flags hidden):
+                                    </p>
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {masterSkills.map((opt) => {
+                                        const isMulti = opt.paragraphIds.length > 1;
+                                        const isSelected = selectedMultiSkill === opt.skill;
+                                        return (
+                                          <button
+                                            key={opt.skill}
+                                            type="button"
+                                            onClick={() => {
+                                              if (isMulti) {
+                                                setSelectedMultiSkill((prev) =>
+                                                  prev === opt.skill ? null : opt.skill,
+                                                );
+                                              } else {
+                                                jumpToParagraph(opt.paragraphIds[0]);
+                                              }
+                                            }}
+                                            className="inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-opacity hover:opacity-85"
+                                            style={{
+                                              backgroundColor: isSelected
+                                                ? 'var(--accent-primary)'
+                                                : 'var(--accent-gold-soft)',
+                                              borderColor: isSelected
+                                                ? 'var(--accent-primary)'
+                                                : 'var(--accent-gold)',
+                                              color: isSelected ? '#ffffff' : 'var(--text-primary)',
+                                            }}
+                                          >
+                                            <span>{opt.skill}</span>
+                                            {isMulti && (
+                                              <span
+                                                className="text-[10px] font-bold opacity-80"
+                                              >
+                                                ({opt.paragraphIds.length})
+                                              </span>
+                                            )}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+
+                                    {selectedMultiSkillOption && (
+                                      <div
+                                        className="flex flex-wrap items-center gap-1.5 rounded-lg border px-2.5 py-2"
+                                        style={{
+                                          backgroundColor: 'var(--bg-elevated)',
+                                          borderColor: 'var(--border-subtle)',
+                                        }}
+                                      >
+                                        <span
+                                          className="mr-1 text-[11px] font-semibold"
+                                          style={{ color: 'var(--text-secondary)' }}
+                                        >
+                                          {selectedMultiSkillOption.skill} appears in:
+                                        </span>
+                                        {selectedMultiSkillOption.paragraphIds.map((pid) => (
+                                          <button
+                                            key={pid}
+                                            type="button"
+                                            onClick={() => jumpToParagraph(pid)}
+                                            className="min-h-7 rounded-md border px-2 py-0.5 text-xs font-bold transition-opacity hover:opacity-85"
+                                            style={{
+                                              backgroundColor: 'var(--accent-primary)',
+                                              borderColor: 'var(--accent-primary)',
+                                              color: '#ffffff',
+                                            }}
+                                          >
+                                            #{pid}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </>
+                                )}
+                              </div>
                             )}
                           </div>
 

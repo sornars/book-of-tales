@@ -529,7 +529,50 @@ export function EncounterMatrixModal({
                     })}
                   </div>
 
-                  {/* Encounter Die Helper */}
+                  {/* Always-visible Roll Formula Reminder */}
+                  <div
+                    className="rounded-xl border px-3 py-2 text-xs leading-snug"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    <span
+                      className="font-display font-bold uppercase tracking-wide"
+                      style={{ color: 'var(--accent-primary)' }}
+                    >
+                      Roll:{' '}
+                    </span>
+                    <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                      1d6
+                    </span>
+                    {' + '}
+                    <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                      space #
+                    </span>
+                    {' + '}
+                    <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                      Destiny
+                    </span>
+                    {' bonus '}
+                    <span style={{ color: 'var(--text-muted)' }}>
+                      (+1 at{' '}
+                      <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                        3–4 D
+                      </span>
+                      , +2 at{' '}
+                      <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                        5+ D
+                      </span>
+                      {' · max '}
+                      <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                        12
+                      </span>
+                      )
+                    </span>
+                  </div>
+
                   {/* Roll Toolbar */}
                   {showEncounterRoller && (
                     <div

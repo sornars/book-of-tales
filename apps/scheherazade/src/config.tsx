@@ -91,7 +91,7 @@ export const scheherazadeConfig: GameConfig = {
       id: 'replace-other',
       label: 'Replace "the other" with encounter',
       description:
-        'Substitute "the other" with the encountered character or creature when jumping from Encounters & Matrices.',
+        'Substitute "the other" with the encountered entity (and match pronouns for female encounters) when jumping from Encounters & Matrices.',
       defaultEnabled: true,
     },
   ],

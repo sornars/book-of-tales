@@ -150,9 +150,70 @@ export function replaceTheOtherInText(text: string, entity: string): string {
   );
 }
 
+export type EncounterGender = 'female' | 'default';
+
+const FEMALE_ENTITIES = new Set([
+  'princess',
+  'maiden',
+  'enchantress',
+  'hag',
+  'efreeteh',
+  'gooleh',
+]);
+
+/**
+ * Map a resolved encounter entity to 'female' for unambiguously feminine characters/creatures
+ * (including Gooleh, confirmed feminine across the Book of Tales). Ambiguous or male entities
+ * return 'default' so original masculine pronouns are preserved.
+ */
+export function getEncounterEntityGender(entity: string): EncounterGender {
+  const normalized = entity
+    .trim()
+    .toLowerCase()
+    .replace(/^['‘’]+/, '');
+  return FEMALE_ENTITIES.has(normalized) ? 'female' : 'default';
+}
+
+function matchCase(source: string, target: string): string {
+  if (!source) return target;
+  if (source === source.toUpperCase() && source !== source.toLowerCase()) {
+    return target.toUpperCase();
+  }
+  if (source[0] === source[0].toUpperCase() && source[0] !== source[0].toLowerCase()) {
+    return target[0].toUpperCase() + target.slice(1);
+  }
+  return target;
+}
+
+const HE_CONTRACTION_RE = /\b(he)(['’](?:s|d|ll))\b/gi;
+const HIMSELF_RE = /\b(himself)\b/gi;
+const HE_RE = /\b(he)\b/gi;
+const HIM_RE = /\b(him)\b/gi;
+const HIS_STANDALONE_RE = /\b(his)\b(?=[.,;:!?\u2014\u201d")\]]|$)/gi;
+const HIS_DET_RE = /\b(his)\b/gi;
+
+/**
+ * Swap word-bounded masculine pronouns to feminine forms while preserving capitalization
+ * and contractions (he's/he'd/he'll). Does not rewrite nouns.
+ */
+export function replaceMasculineWithFemininePronouns(text: string): string {
+  if (!text) return text;
+  return text
+    .replace(HE_CONTRACTION_RE, (_full, pron: string, suffix: string) => {
+      return `${matchCase(pron, 'she')}${suffix}`;
+    })
+    .replace(HIMSELF_RE, (m) => matchCase(m, 'herself'))
+    .replace(HE_RE, (m) => matchCase(m, 'she'))
+    .replace(HIM_RE, (m) => matchCase(m, 'her'))
+    .replace(HIS_STANDALONE_RE, (m) => matchCase(m, 'hers'))
+    .replace(HIS_DET_RE, (m) => matchCase(m, 'her'));
+}
+
 /**
  * Return a non-mutated copy of `entry` with "the other" replaced across readable prose fields
  * (leaving entry IDs, outcome badges/labels, rewards, and cross-references untouched).
+ * When at least one "the other" replacement occurs for a female entity, masculine pronouns
+ * across the entry's prose fields are also swapped to match.
  */
 export function applyReplaceOtherToEntry(
   entry: TaleEntry,
@@ -164,29 +225,47 @@ export function applyReplaceOtherToEntry(
   }
 
   let changed = false;
-  const sub = (value: string): string => {
+  const subOther = (value: string): string => {
     const next = replaceTheOtherInText(value, cleanEntity);
     if (next !== value) changed = true;
     return next;
   };
 
-  const title = entry.title !== undefined ? sub(entry.title) : undefined;
-  const condition = entry.condition !== undefined ? sub(entry.condition) : undefined;
-  const skillPrompt =
-    entry.skillPrompt !== undefined ? sub(entry.skillPrompt) : undefined;
-  const paragraphs = entry.paragraphs.map(sub);
-  const choices = entry.choices.map((c) => {
-    const text = sub(c.text);
+  let title = entry.title !== undefined ? subOther(entry.title) : undefined;
+  let condition = entry.condition !== undefined ? subOther(entry.condition) : undefined;
+  let skillPrompt =
+    entry.skillPrompt !== undefined ? subOther(entry.skillPrompt) : undefined;
+  let paragraphs = entry.paragraphs.map(subOther);
+  let choices = entry.choices.map((c) => {
+    const text = subOther(c.text);
     return text === c.text ? c : { ...c, text };
   });
-  const outcomes = entry.outcomes.map((o) => {
-    const body = o.body.map(sub);
+  let outcomes = entry.outcomes.map((o) => {
+    const body = o.body.map(subOther);
     const bodyChanged = body.some((line, i) => line !== o.body[i]);
     return bodyChanged ? { ...o, body } : o;
   });
 
   if (!changed) {
     return { entry, changed: false };
+  }
+
+  if (getEncounterEntityGender(cleanEntity) === 'female') {
+    const swapPronouns = (value: string): string =>
+      replaceMasculineWithFemininePronouns(value);
+    if (title !== undefined) title = swapPronouns(title);
+    if (condition !== undefined) condition = swapPronouns(condition);
+    if (skillPrompt !== undefined) skillPrompt = swapPronouns(skillPrompt);
+    paragraphs = paragraphs.map(swapPronouns);
+    choices = choices.map((c) => {
+      const text = swapPronouns(c.text);
+      return text === c.text ? c : { ...c, text };
+    });
+    outcomes = outcomes.map((o) => {
+      const body = o.body.map(swapPronouns);
+      const bodyChanged = body.some((line, i) => line !== o.body[i]);
+      return bodyChanged ? { ...o, body } : o;
+    });
   }
 
   return {

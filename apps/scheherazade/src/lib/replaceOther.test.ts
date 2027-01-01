@@ -2,6 +2,8 @@ import type { TaleEntry } from '@book-of-tales/core';
 import { describe, expect, it } from 'vitest';
 import {
   applyReplaceOtherToEntry,
+  getEncounterEntityGender,
+  replaceMasculineWithFemininePronouns,
   replaceTheOtherInText,
   resolveEncounterEntity,
 } from './replaceOther';
@@ -178,5 +180,109 @@ describe('applyReplaceOtherToEntry', () => {
     const result = applyReplaceOtherToEntry(base, 'Merchant');
     expect(result.changed).toBe(false);
     expect(result.entry).toBe(base);
+  });
+
+  it('swaps masculine pronouns across intro and outcomes when replacing "the other" with a female entity', () => {
+    const entry236Like: TaleEntry = {
+      id: '236',
+      page: 1,
+      paragraphs: [
+        'The other is quite taken by your humility. "There is a legend I know," he says.',
+      ],
+      choices: [],
+      outcomes: [
+        {
+          id: 'o1',
+          label: 'No Skill',
+          body: ['You find the tale delightful, but leave him to his thoughts.'],
+          rewards: [],
+          crossReferences: [],
+        },
+        {
+          id: 'o2',
+          label: 'Scholarship, Storytelling',
+          body: ['The tale he tells enables you to find the kingdom.'],
+          rewards: ['D1'],
+          crossReferences: [],
+        },
+      ],
+    };
+
+    const princess = applyReplaceOtherToEntry(entry236Like, 'Princess');
+    expect(princess.changed).toBe(true);
+    expect(princess.entry.paragraphs[0]).toBe(
+      'The Princess is quite taken by your humility. "There is a legend I know," she says.',
+    );
+    expect(princess.entry.outcomes[0].body[0]).toBe(
+      'You find the tale delightful, but leave her to her thoughts.',
+    );
+    expect(princess.entry.outcomes[1].body[0]).toBe(
+      'The tale she tells enables you to find the kingdom.',
+    );
+
+    const merchant = applyReplaceOtherToEntry(entry236Like, 'Merchant');
+    expect(merchant.changed).toBe(true);
+    expect(merchant.entry.paragraphs[0]).toContain('he says.');
+    expect(merchant.entry.outcomes[1].body[0]).toContain('he tells');
+  });
+
+  it('does not swap pronouns for female entities when "the other" is absent', () => {
+    const noOther: TaleEntry = {
+      id: '500',
+      page: 1,
+      paragraphs: ['A guard steps forward and says he knows the way.'],
+      choices: [],
+      outcomes: [],
+    };
+    const result = applyReplaceOtherToEntry(noOther, 'Princess');
+    expect(result.changed).toBe(false);
+    expect(result.entry).toBe(noOther);
+  });
+});
+
+describe('getEncounterEntityGender', () => {
+  it('identifies all female entities including apostrophe variants and Gooleh', () => {
+    for (const name of [
+      'Princess',
+      'Maiden',
+      'Enchantress',
+      'Hag',
+      "'Efreeteh",
+      '‘Efreeteh',
+      '’Efreeteh',
+      'Gooleh',
+    ]) {
+      expect(getEncounterEntityGender(name)).toBe('female');
+    }
+  });
+
+  it('defaults male, ambiguous, and non-human entities to default', () => {
+    for (const name of [
+      '’Efreet',
+      'Prince',
+      'Merchant',
+      'Beggar',
+      'Wizard',
+      'Dervish',
+      'Rock Slide',
+    ]) {
+      expect(getEncounterEntityGender(name)).toBe('default');
+    }
+  });
+});
+
+describe('replaceMasculineWithFemininePronouns', () => {
+  it('swaps he/him/his/hers/himself, contractions, and preserves capitalization safely', () => {
+    expect(
+      replaceMasculineWithFemininePronouns(
+        "He laughs to himself. He's sure he’ll win; he'd said the prize is his. Give him his cloak.",
+      ),
+    ).toBe(
+      "She laughs to herself. She's sure she’ll win; she'd said the prize is hers. Give her her cloak.",
+    );
+
+    expect(
+      replaceMasculineWithFemininePronouns('Here the history of this theme stayed with them.'),
+    ).toBe('Here the history of this theme stayed with them.');
   });
 });

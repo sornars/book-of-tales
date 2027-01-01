@@ -8,5 +8,5 @@ export const onRequestPost = (context: AudioFunctionContext) =>
     gameSlug: 'scheherazade',
     voiceName: 'Sulafat',
     stylePrompt:
-      'Read this Arabian Nights tale aloud in a warm, captivating, measured fireside storyteller voice, rich and evocative:',
+      'Read this Arabian Nights tale aloud at a slightly quicker, natural storyteller pace—warm, captivating, and fluid, without lingering pauses:',
   });

@@ -23,12 +23,20 @@ export interface Anniversary40Rules {
   sections: Anniversary40RuleSection[];
 }
 
+export interface Anniversary40StatusCard {
+  name: string;
+  flavor: string;
+  effect: string[];
+  toLose: string[];
+}
+
 export interface Anniversary40Data {
   entries: Record<string, TaleEntry>;
   encounterTables: Record<string, EncounterTable>;
   reactionMatrices: Record<string, ReactionMatrix>;
   matrixOverrides: Record<string, MatrixCellOverride[]>;
   rules?: Anniversary40Rules;
+  statusCards?: Anniversary40StatusCard[];
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -63,6 +71,18 @@ function isValidRuleSection(value: unknown): value is Anniversary40RuleSection {
     }
   }
   return true;
+}
+
+function isValidStatusCard(value: unknown): value is Anniversary40StatusCard {
+  if (!isPlainRecord(value)) return false;
+  return (
+    typeof value.name === 'string' &&
+    typeof value.flavor === 'string' &&
+    Array.isArray(value.effect) &&
+    value.effect.every((line) => typeof line === 'string') &&
+    Array.isArray(value.toLose) &&
+    value.toLose.every((line) => typeof line === 'string')
+  );
 }
 
 function isValidRules(value: unknown): value is Anniversary40Rules {
@@ -136,6 +156,9 @@ export function extractAnniversary40(dataset: TalesDataset): Anniversary40Data |
   }
 
   const rules = isValidRules(raw.rules) ? raw.rules : undefined;
+  const statusCards = Array.isArray(raw.statusCards)
+    ? raw.statusCards.filter(isValidStatusCard)
+    : undefined;
 
   return {
     entries,
@@ -143,11 +166,20 @@ export function extractAnniversary40(dataset: TalesDataset): Anniversary40Data |
     reactionMatrices,
     matrixOverrides,
     ...(rules ? { rules } : {}),
+    ...(statusCards && statusCards.length > 0 ? { statusCards } : {}),
   };
 }
 
 export function hasAnniversary40(dataset: TalesDataset): boolean {
   return extractAnniversary40(dataset) !== null;
+}
+
+export function hasAnniversary40RulesReference(dataset: TalesDataset): boolean {
+  const anniv = extractAnniversary40(dataset);
+  if (!anniv) return false;
+  const hasRules = Boolean(anniv.rules && anniv.rules.sections.length > 0);
+  const hasStatusCards = Boolean(anniv.statusCards && anniv.statusCards.length > 0);
+  return hasRules || hasStatusCards;
 }
 
 /**

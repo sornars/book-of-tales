@@ -1,5 +1,6 @@
-import { Compass, ScrollText } from 'lucide-react';
+import { BookOpen, Compass, ScrollText } from 'lucide-react';
 import type { GameConfig } from '@book-of-tales/core';
+import { RulesReferenceModal } from './assist/RulesReferenceModal';
 import { ArabianOutcomeAssist, ArabianContextBar, ArabianAssistProvider } from './assist/ArabianAssist';
 import { EncounterMatrixModal } from './assist/EncounterMatrixModal';
 import { SoloQuestsModal } from './assist/SoloQuestsModal';
@@ -10,7 +11,11 @@ import {
   ArabesqueSectionDivider,
 } from './components/ArabesqueOrnaments';
 import { SAMPLE_TALES } from './data/sampleTales';
-import { applyAnniversary40Overlay, hasAnniversary40 } from './lib/anniversary40';
+import {
+  applyAnniversary40Overlay,
+  hasAnniversary40,
+} from './lib/anniversary40';
+import { resolveArabianLookupAction } from './lib/arabianLookup';
 import {
   isSoloEntryId,
   normalizeArabianEntryId,
@@ -80,7 +85,15 @@ export const scheherazadeConfig: GameConfig = {
   ],
   transformDataset: (rawDataset, enabledToggles) =>
     applyAnniversary40Overlay(rawDataset, Boolean(enabledToggles.anniversary40)),
+  resolveLookupAction: resolveArabianLookupAction,
   extraHeaderTools: [
+    {
+      id: 'rules-reference',
+      label: 'Rules Reference',
+      ariaLabel: 'Open Rules Reference',
+      icon: BookOpen,
+      render: (props) => <RulesReferenceModal {...props} />,
+    },
     {
       id: 'solo-quests',
       label: 'Solo Quests',

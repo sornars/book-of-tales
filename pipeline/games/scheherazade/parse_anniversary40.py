@@ -122,6 +122,28 @@ def parse_rules_page(text: str) -> dict:
     return result
 
 
+def extract_encounter_rules_section(text: str) -> dict | None:
+    """Extract prose paragraphs appearing before the first TABLE header on booklet page 2."""
+    pre_lines: list[str] = []
+    for raw_line in text.splitlines():
+        if TABLE_HEADER_RE.match(raw_line.strip()):
+            break
+        pre_lines.append(raw_line)
+
+    blocks = [
+        " ".join(ln.strip() for ln in b.splitlines() if ln.strip())
+        for b in re.split(r"\n\s*\n", "\n".join(pre_lines).strip())
+        if b.strip()
+    ]
+    if not blocks:
+        return None
+
+    first = blocks[0]
+    if ":" not in first and len(first) <= 60 and len(blocks) >= 2:
+        return {"heading": first, "body": blocks[1:]}
+    return {"heading": "Encounter Cards", "body": blocks}
+
+
 def parse_tables_page(text: str) -> tuple[dict[str, dict], list[str]]:
     """Parse booklet page 2 OCR text into EncounterTable dicts keyed by table ID."""
     tables: dict[str, dict] = {}
@@ -348,6 +370,7 @@ def parse_anniversary40_records(
 ) -> tuple[dict, dict]:
     warnings: list[str] = []
     rules: dict | None = None
+    encounter_rules: dict | None = None
     tables: dict[str, dict] = {}
     matrices: dict[str, dict] = {}
     matrix_overrides: dict[str, list[dict]] = {}
@@ -359,6 +382,9 @@ def parse_anniversary40_records(
         if kind == "rules":
             rules = parse_rules_page(text)
         elif kind == "tables":
+            extracted_enc_rules = extract_encounter_rules_section(text)
+            if extracted_enc_rules is not None:
+                encounter_rules = extracted_enc_rules
             tables, t_warn = parse_tables_page(text)
             warnings.extend(t_warn)
         elif kind == "matrices":
@@ -366,6 +392,14 @@ def parse_anniversary40_records(
             warnings.extend(m_warn)
         else:
             para_pages.append(rec)
+
+    if rules is not None and encounter_rules is not None:
+        existing_headings = {
+            str(sec.get("heading", "")).strip().lower()
+            for sec in rules.get("sections", [])
+        }
+        if str(encounter_rules["heading"]).strip().lower() not in existing_headings:
+            rules["sections"].append(encounter_rules)
 
     entries, p_warn = parse_paragraph_pages(para_pages)
     warnings.extend(p_warn)
@@ -449,12 +483,32 @@ def parse_anniversary40_records(
     return bundle, report
 
 
+def _load_valid_status_cards(path: Path) -> list[dict] | None:
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(raw, list) or not raw:
+        return None
+    valid: list[dict] = []
+    for item in raw:
+        if (
+            isinstance(item, dict)
+            and isinstance(item.get("name"), str)
+            and isinstance(item.get("flavor"), str)
+            and isinstance(item.get("effect"), list)
+            and all(isinstance(ln, str) for ln in item["effect"])
+            and isinstance(item.get("toLose"), list)
+            and all(isinstance(ln, str) for ln in item["toLose"])
+        ):
+            valid.append(item)
+    return valid if valid else None
+
+
 def parse_directory(
     ocr_dir: Path,
     out_json: Path,
     out_report: Path,
     base_tales_json: Path | None = None,
     patches_file: Path | None = None,
+    status_cards_json: Path | None = None,
 ) -> dict:
     json_files = sorted(ocr_dir.glob("*.json"))
     if not json_files:
@@ -481,6 +535,17 @@ def parse_directory(
         base_ids = set(base_data.get("entries", {}).keys())
 
     bundle, report = parse_anniversary40_records(records, base_entry_ids=base_ids)
+
+    effective_status_cards = (
+        status_cards_json
+        if status_cards_json is not None
+        else (ocr_dir.parent / "anniversary40_status_cards.json")
+    )
+    if effective_status_cards.is_file():
+        status_cards = _load_valid_status_cards(effective_status_cards)
+        if status_cards:
+            bundle["statusCards"] = status_cards
+            report["statusCardCount"] = len(status_cards)
 
     if patch_summary is not None:
         patch_warnings = patch_summary.get("warnings", [])
@@ -509,6 +574,7 @@ def main() -> None:
     parser.add_argument("--out-report", type=Path, default=DEFAULT_OUT_REPORT)
     parser.add_argument("--base-tales", type=Path, default=DEFAULT_BASE_TALES)
     parser.add_argument("--patches-file", type=Path, default=None)
+    parser.add_argument("--status-cards", type=Path, default=None)
     args = parser.parse_args()
 
     report = parse_directory(
@@ -517,6 +583,7 @@ def main() -> None:
         out_report=args.out_report,
         base_tales_json=args.base_tales,
         patches_file=args.patches_file,
+        status_cards_json=args.status_cards,
     )
     print(json.dumps(report, indent=2))
 

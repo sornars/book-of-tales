@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Bookmark,
   Compass,
   FileUp,
@@ -222,6 +223,21 @@ export function ArabianHomeView({
                   <span>Solo Quests &amp; Milestones</span>
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => onOpenTool('rules-reference')}
+                className="inline-flex min-h-12 items-center gap-2 rounded-xl border px-5 py-3 text-sm font-bold transition-opacity hover:opacity-90"
+                style={{
+                  backgroundColor: 'var(--accent-gold-soft)',
+                  borderColor: 'var(--accent-gold)',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                <BookOpen className="h-4 w-4" />
+                <span>
+                  {anniversaryActive ? '40th Anniversary Rules' : '2009 Rules Reference'}
+                </span>
+              </button>
             </>
           )}
         </div>

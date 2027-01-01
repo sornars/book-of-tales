@@ -1,4 +1,6 @@
+import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -6,7 +8,10 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from pipeline.games.scheherazade.parse_anniversary40 import parse_anniversary40_records
+from pipeline.games.scheherazade.parse_anniversary40 import (
+    parse_anniversary40_records,
+    parse_directory,
+)
 
 
 class ParseAnniversary40Tests(unittest.TestCase):
@@ -43,7 +48,13 @@ class ParseAnniversary40Tests(unittest.TestCase):
                 "bookPage": 2,
                 "kind": "tables",
                 "text": "\n".join(
-                    ["TABLE 89 (Matrix P)"]
+                    [
+                        "Encounter Cards",
+                        "",
+                        "Synthetic instructions for new encounter cards.",
+                        "",
+                        "TABLE 89 (Matrix P)",
+                    ]
                     + [f"{i} | Trait{((i - 1) % 2) + 1}" for i in range(1, 13)]
                 ),
             },
@@ -109,9 +120,14 @@ class ParseAnniversary40Tests(unittest.TestCase):
         rules = bundle["rules"]
         self.assertEqual(rules["title"], "Synthetic Edition Rules")
         self.assertEqual(rules["goldenRule"], "Golden Rule: Have fun at the table.")
-        self.assertEqual(len(rules["sections"]), 2)
+        self.assertEqual(len(rules["sections"]), 3)
         self.assertEqual(rules["sections"][0]["table"]["headers"], ["Players", "Points"])
         self.assertEqual(rules["sections"][0]["table"]["rows"], [["2", "20"], ["3", "18"]])
+        self.assertEqual(rules["sections"][2]["heading"], "Encounter Cards")
+        self.assertEqual(
+            rules["sections"][2]["body"],
+            ["Synthetic instructions for new encounter cards."],
+        )
 
         t89 = bundle["encounterTables"]["89"]
         self.assertEqual(t89["kind"], "adjective")
@@ -138,6 +154,50 @@ class ParseAnniversary40Tests(unittest.TestCase):
         self.assertEqual(e2701["outcomes"][0]["body"], ["Go to paragraph 2702"])
         self.assertEqual(e2701["outcomes"][0]["crossReferences"], ["2702"])
         self.assertEqual(e2701["outcomes"][0]["rewards"], [])
+
+    def test_parse_directory_attaches_status_cards(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ocr_dir = root / "ocr"
+            ocr_dir.mkdir()
+            (ocr_dir / "p1.json").write_text(
+                json.dumps(
+                    {
+                        "bookPage": 1,
+                        "kind": "rules",
+                        "text": "Synthetic Rules\n\nRules\n\nNote: Testing status attachment.",
+                    }
+                ),
+                encoding="utf-8",
+            )
+            status_path = root / "anniversary40_status_cards.json"
+            status_path.write_text(
+                json.dumps(
+                    [
+                        {
+                            "name": "Example Status",
+                            "flavor": "A synthetic status card.",
+                            "effect": ["Effect line one."],
+                            "toLose": ["Discard at end of turn."],
+                        }
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            out_json = root / "anniversary40.json"
+            out_report = root / "report.json"
+
+            report = parse_directory(
+                ocr_dir=ocr_dir,
+                out_json=out_json,
+                out_report=out_report,
+                base_tales_json=root / "missing_base.json",
+            )
+            bundle = json.loads(out_json.read_text(encoding="utf-8"))
+
+            self.assertEqual(report["statusCardCount"], 1)
+            self.assertEqual(len(bundle["statusCards"]), 1)
+            self.assertEqual(bundle["statusCards"][0]["name"], "Example Status")
 
 
 if __name__ == "__main__":

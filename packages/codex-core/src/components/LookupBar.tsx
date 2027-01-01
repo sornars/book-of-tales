@@ -16,6 +16,7 @@ import {
   searchTales,
   shouldAutoJump,
 } from '../lib/talesLoader';
+import type { LookupToolAction } from '../types/config';
 import type { TalesDataset } from '../types/tale';
 
 interface LookupBarProps {
@@ -29,6 +30,7 @@ interface LookupBarProps {
   onBack: () => void;
   onForward: () => void;
   onNavigate: (id: string) => void;
+  onOpenToolAction?: (action: LookupToolAction) => void;
 }
 
 export function LookupBar({
@@ -42,6 +44,7 @@ export function LookupBar({
   onBack,
   onForward,
   onNavigate,
+  onOpenToolAction,
 }: LookupBarProps) {
   const {
     normalizeEntryId,
@@ -51,6 +54,7 @@ export function LookupBar({
     quickJumpIds,
     lookupPlaceholder,
     lookupPrefixToggle,
+    resolveLookupAction,
   } = useCodexConfig();
 
   const [query, setQuery] = useState('');
@@ -111,6 +115,14 @@ export function LookupBar({
       : searchTales(dataset, effectiveQuery, 8, normalizeEntryId);
   }, [dataset, effectiveQuery, isNumeric, normalizeEntryId]);
 
+  const toolAction = useMemo(
+    () =>
+      resolveLookupAction && effectiveQuery.trim()
+        ? resolveLookupAction(effectiveQuery.trim(), dataset)
+        : null,
+    [dataset, effectiveQuery, resolveLookupAction],
+  );
+
   const nearestMatches = useMemo(() => {
     if (!isNumeric || !effectiveQuery || getTaleEntry(dataset, effectiveQuery)) {
       return [];
@@ -146,6 +158,14 @@ export function LookupBar({
     inputRef.current?.blur();
   };
 
+  const finishToolAction = (action: LookupToolAction) => {
+    pointerDownInsideRef.current = false;
+    onOpenToolAction?.(action);
+    setQuery('');
+    setFocused(false);
+    inputRef.current?.blur();
+  };
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const trimmed = normalizeEntryId(effectiveQuery);
@@ -153,6 +173,11 @@ export function LookupBar({
 
     if (getTaleEntry(dataset, trimmed)) {
       finishNavigation(trimmed);
+      return;
+    }
+
+    if (toolAction && onOpenToolAction) {
+      finishToolAction(toolAction);
       return;
     }
 
@@ -244,10 +269,12 @@ export function LookupBar({
   const hasExactNumericMatch =
     isNumeric && Boolean(effectiveQuery) && Boolean(getTaleEntry(dataset, effectiveQuery));
   const showEmptyQuickPanel = focused && !query.trim();
+  const showToolAction = focused && Boolean(toolAction && onOpenToolAction);
   const showSuggestions = focused && query.trim().length > 0 && suggestions.length > 0;
   const showNotFoundInline =
     focused &&
     isNumeric &&
+    !showToolAction &&
     suggestions.length === 0 &&
     (autoJumpMode === 'fixed-length' && !effectivePrefix
       ? query.length >= autoJumpFixedLength
@@ -403,7 +430,7 @@ export function LookupBar({
               Go
             </button>
 
-            {(showEmptyQuickPanel || showSuggestions || showNotFoundInline) && (
+            {(showEmptyQuickPanel || showToolAction || showSuggestions || showNotFoundInline) && (
               <div
                 onPointerDown={() => {
                   pointerDownInsideRef.current = true;
@@ -414,6 +441,41 @@ export function LookupBar({
                   borderColor: 'var(--border-strong)',
                 }}
               >
+                {showToolAction && toolAction && (
+                  <button
+                    type="button"
+                    onClick={() => finishToolAction(toolAction)}
+                    className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left text-sm transition-opacity hover:opacity-90 ${
+                      showSuggestions ? 'mb-1.5' : ''
+                    }`}
+                    style={{
+                      backgroundColor: 'var(--accent-gold-soft)',
+                      borderColor: 'var(--accent-gold)',
+                    }}
+                  >
+                    <div className="min-w-0">
+                      <span
+                        className="font-display font-bold"
+                        style={{ color: 'var(--accent-primary)' }}
+                      >
+                        {toolAction.badge}
+                      </span>
+                      <span
+                        className="ml-2 truncate text-xs"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        {toolAction.label}
+                      </span>
+                    </div>
+                    <span
+                      className="shrink-0 text-xs font-semibold"
+                      style={{ color: 'var(--accent-primary)' }}
+                    >
+                      Open →
+                    </span>
+                  </button>
+                )}
+
                 {showEmptyQuickPanel && (
                   <div className="space-y-2.5 p-1">
                     {recentIds.length > 0 && (

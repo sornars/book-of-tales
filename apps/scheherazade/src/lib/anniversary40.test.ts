@@ -4,6 +4,7 @@ import {
   applyAnniversary40Overlay,
   extractAnniversary40,
   hasAnniversary40,
+  hasAnniversary40RulesReference,
 } from './anniversary40';
 import { extractArabianExtras } from './arabianMatrices';
 
@@ -146,5 +147,59 @@ describe('anniversary40 overlay', () => {
     const baseExtras = extractArabianExtras(base);
     expect(baseExtras?.reactionMatrices.B.rows[0].cells[1]).toBe(999);
     expect(baseExtras?.reactionMatrices.I.rows[0].cells[1]).toBe(888);
+  });
+
+  it('extracts valid statusCards, filters malformed ones, and detects rules reference availability', () => {
+    const base = makeBaseDataset();
+    expect(hasAnniversary40RulesReference(base)).toBe(true);
+
+    const withStatus = {
+      ...base,
+      extras: {
+        ...base.extras,
+        anniversary40: {
+          ...(base.extras?.anniversary40 as Record<string, unknown>),
+          statusCards: [
+            {
+              name: 'Sample Status',
+              flavor: 'Synthetic flavor.',
+              effect: ['Effect text.'],
+              toLose: ['Lose text.'],
+            },
+            {
+              name: 123,
+              flavor: 'Malformed entry.',
+              effect: [],
+              toLose: [],
+            },
+          ],
+        },
+      },
+    } as TalesDataset;
+
+    const parsed = extractAnniversary40(withStatus);
+    expect(parsed?.statusCards).toHaveLength(1);
+    expect(parsed?.statusCards?.[0].name).toBe('Sample Status');
+    expect(hasAnniversary40RulesReference(withStatus)).toBe(true);
+
+    const noRef = {
+      ...base,
+      extras: {
+        ...base.extras,
+        anniversary40: {
+          entries: {
+            '1300': {
+              id: '1300',
+              page: 4,
+              paragraphs: ['Only an entry.'],
+              choices: [],
+              outcomes: [],
+            },
+          },
+        },
+      },
+    } as TalesDataset;
+    expect(hasAnniversary40(noRef)).toBe(true);
+    expect(hasAnniversary40RulesReference(noRef)).toBe(false);
   });
 });

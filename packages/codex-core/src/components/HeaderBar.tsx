@@ -11,6 +11,7 @@ interface HeaderBarProps {
   bookmarkCount: number;
   historyCount: number;
   activeToolId: string | null;
+  enabledDatasetToggles?: Record<string, boolean>;
   onToggleExtraTool: (toolId: string) => void;
   onOpenBookmarks: () => void;
   onOpenHistory: () => void;
@@ -27,6 +28,7 @@ export function HeaderBar({
   bookmarkCount,
   historyCount,
   activeToolId,
+  enabledDatasetToggles,
   onToggleExtraTool,
   onOpenBookmarks,
   onOpenHistory,
@@ -35,6 +37,9 @@ export function HeaderBar({
   onGoHome,
 }: HeaderBarProps) {
   const { appTitle, appSubtitle, extraHeaderTools = [] } = useCodexConfig();
+  const visibleExtraTools = extraHeaderTools.filter(
+    (tool) => !tool.isAvailable || tool.isAvailable({ dataset, enabledDatasetToggles }),
+  );
 
   const isFull = codexOrigin !== 'sample' || dataset.meta.source === 'extracted';
   const originLabel =
@@ -108,7 +113,7 @@ export function HeaderBar({
         </div>
 
         <div className="ml-auto flex shrink-0 items-center gap-1.5">
-          {extraHeaderTools.map((tool) => {
+          {visibleExtraTools.map((tool) => {
             const ToolIcon = tool.icon;
             const isActive = activeToolId === tool.id;
             return (

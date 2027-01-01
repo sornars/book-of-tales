@@ -70,6 +70,7 @@ export type {
   GameConfig,
   HomeViewRenderProps,
   LookupPrefixToggle,
+  LookupToolAction,
   OutcomeAssistRenderProps,
   RewardItemRenderContext,
   TableAssistConfig,

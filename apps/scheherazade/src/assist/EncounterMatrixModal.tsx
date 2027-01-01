@@ -19,6 +19,7 @@ import {
 } from '@book-of-tales/core';
 import { rollDestinyDie, type DestinyDieFace } from './arabianDice';
 import { extractAnniversary40 } from '../lib/anniversary40';
+import type { EncounterMatrixToolPayload } from '../lib/arabianLookup';
 import {
   extractArabianExtras,
   filterMatrixRows,
@@ -57,14 +58,25 @@ const DESTINY_FACES: Array<{
   { face: '+', symbol: '+', sub: '+1' },
 ];
 
+function isEncounterMatrixPayload(
+  value: unknown,
+): value is EncounterMatrixToolPayload {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const candidate = value as Record<string, unknown>;
+  return candidate.tab === 'tables' || candidate.tab === 'matrices';
+}
+
 export function EncounterMatrixModal({
   dataset,
   isAssistOptionEnabled,
   enabledDatasetToggles,
+  toolPayload,
   onNavigate,
   onClose,
 }: ExtraHeaderToolRenderProps) {
   useModalBehavior(true, onClose);
+
+  const parsedPayload = isEncounterMatrixPayload(toolPayload) ? toolPayload : null;
 
   const showEncounterRoller = isAssistOptionEnabled('encounter-roller');
   const showMatrixDestinyRoller = isAssistOptionEnabled('matrix-destiny-roller');
@@ -94,27 +106,80 @@ export function EncounterMatrixModal({
     [sortedTables],
   );
 
-  const [tab, setTab] = useState<ModalTab>(() =>
-    sortedTables.length > 0 ? 'tables' : 'matrices',
-  );
+  const initialTableId =
+    parsedPayload?.tab === 'tables' &&
+    parsedPayload.tableId &&
+    extras &&
+    Object.hasOwn(extras.encounterTables, parsedPayload.tableId)
+      ? parsedPayload.tableId
+      : (sortedTables[0]?.id ?? '');
+  const initialMatrixId =
+    parsedPayload?.tab === 'matrices' &&
+    parsedPayload.matrixId &&
+    extras &&
+    Object.hasOwn(extras.reactionMatrices, parsedPayload.matrixId)
+      ? parsedPayload.matrixId
+      : (sortedMatrices[0]?.id ?? '');
+
+  const [tab, setTab] = useState<ModalTab>(() => {
+    if (
+      parsedPayload?.tab === 'matrices' &&
+      parsedPayload.matrixId &&
+      extras &&
+      Object.hasOwn(extras.reactionMatrices, parsedPayload.matrixId)
+    ) {
+      return 'matrices';
+    }
+    if (
+      parsedPayload?.tab === 'tables' &&
+      parsedPayload.tableId &&
+      extras &&
+      Object.hasOwn(extras.encounterTables, parsedPayload.tableId)
+    ) {
+      return 'tables';
+    }
+    return sortedTables.length > 0 ? 'tables' : 'matrices';
+  });
   const [tableFilter, setTableFilter] = useState<TableFilter>('all');
-  const [tableQuery, setTableQuery] = useState<string>(
-    () => sortedTables[0]?.id ?? '',
-  );
-  const [selectedTableId, setSelectedTableId] = useState<string>(
-    () => sortedTables[0]?.id ?? '',
-  );
+  const [tableQuery, setTableQuery] = useState<string>(initialTableId);
+  const [selectedTableId, setSelectedTableId] = useState<string>(initialTableId);
   const [modifier, setModifier] = useState<number>(0);
   const [rollSummary, setRollSummary] = useState<RollSummary | null>(null);
 
-  const [selectedMatrixId, setSelectedMatrixId] = useState<string>(
-    () => sortedMatrices[0]?.id ?? '',
-  );
+  const [selectedMatrixId, setSelectedMatrixId] = useState<string>(initialMatrixId);
   const [selectedRowIdx, setSelectedRowIdx] = useState<number | null>(null);
   const [rowSearch, setRowSearch] = useState<string>('');
   const [selectedActionIdx, setSelectedActionIdx] = useState<number | null>(null);
   const [destinyFace, setDestinyFace] = useState<DestinyDieFace>('0');
   const [encounterOrigin, setEncounterOrigin] = useState<EncounterOrigin | null>(null);
+
+  useEffect(() => {
+    if (!parsedPayload || !extras) return;
+    if (
+      parsedPayload.tab === 'tables' &&
+      parsedPayload.tableId &&
+      Object.hasOwn(extras.encounterTables, parsedPayload.tableId)
+    ) {
+      setTab('tables');
+      setTableFilter('all');
+      setSelectedTableId(parsedPayload.tableId);
+      setTableQuery(parsedPayload.tableId);
+      setRollSummary(null);
+      setEncounterOrigin(null);
+    } else if (
+      parsedPayload.tab === 'matrices' &&
+      parsedPayload.matrixId &&
+      Object.hasOwn(extras.reactionMatrices, parsedPayload.matrixId)
+    ) {
+      setTab('matrices');
+      setSelectedMatrixId(parsedPayload.matrixId);
+      setSelectedRowIdx(null);
+      setSelectedActionIdx(null);
+      setRowSearch('');
+      setDestinyFace('0');
+      setEncounterOrigin(null);
+    }
+  }, [extras, parsedPayload]);
 
   useEffect(() => {
     if (tab === 'rules' && !rules) {

@@ -174,6 +174,12 @@ export function CodexApp({ config }: CodexAppProps) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [codexModalOpen, setCodexModalOpen] = useState(false);
   const [activeToolId, setActiveToolId] = useState<string | null>(null);
+  const [activeToolPayload, setActiveToolPayload] = useState<unknown>(undefined);
+
+  const openToolWithPayload = useCallback((toolId: string, payload?: unknown) => {
+    setActiveToolId(toolId);
+    setActiveToolPayload(payload);
+  }, []);
 
   const activeId = navStack[navIndex] ?? defaultEntryId;
   const previousId = navIndex > 0 ? navStack[navIndex - 1] ?? null : null;
@@ -328,6 +334,14 @@ export function CodexApp({ config }: CodexAppProps) {
       const nextId = normalizeEntryId(rawId);
       if (!nextId) return;
 
+      if (!getTaleEntry(dataset, nextId) && config.resolveLookupAction) {
+        const action = config.resolveLookupAction(nextId, dataset);
+        if (action) {
+          openToolWithPayload(action.toolId, action.payload);
+          return;
+        }
+      }
+
       const currentStack = navStackRef.current;
       const currentIndex = navIndexRef.current;
       const currentId = currentStack[currentIndex] ?? defaultEntryId;
@@ -353,7 +367,7 @@ export function CodexApp({ config }: CodexAppProps) {
 
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
-    [defaultEntryId, normalizeEntryId, setHistoryTrail],
+    [config, dataset, defaultEntryId, normalizeEntryId, openToolWithPayload, setHistoryTrail],
   );
 
   const goBack = useCallback(() => {
@@ -437,7 +451,17 @@ export function CodexApp({ config }: CodexAppProps) {
 
   const activeEntry = getTaleEntry(dataset, activeId);
   const activeBookmark = getBookmarkItem(bookmarks, activeId);
-  const activeTool = extraHeaderTools.find((tool) => tool.id === activeToolId) ?? null;
+  const activeToolCandidate =
+    extraHeaderTools.find((tool) => tool.id === activeToolId) ?? null;
+  const activeTool =
+    activeToolCandidate &&
+    (!activeToolCandidate.isAvailable ||
+      activeToolCandidate.isAvailable({
+        dataset,
+        enabledDatasetToggles: resolvedDatasetToggles,
+      }))
+      ? activeToolCandidate
+      : null;
 
   const content = (
     <div className="safe-shell-pt min-h-dvh pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
@@ -453,9 +477,11 @@ export function CodexApp({ config }: CodexAppProps) {
         bookmarkCount={bookmarks.length}
         historyCount={historyTrail.length}
         activeToolId={activeToolId}
-        onToggleExtraTool={(toolId) =>
-          setActiveToolId((prev) => (prev === toolId ? null : toolId))
-        }
+        enabledDatasetToggles={resolvedDatasetToggles}
+        onToggleExtraTool={(toolId) => {
+          setActiveToolPayload(undefined);
+          setActiveToolId((prev) => (prev === toolId ? null : toolId));
+        }}
         onOpenBookmarks={() => setDrawerMode('bookmarks')}
         onOpenHistory={() => setDrawerMode('history')}
         onOpenSettings={() => setSettingsOpen(true)}
@@ -474,6 +500,7 @@ export function CodexApp({ config }: CodexAppProps) {
         onBack={goBack}
         onForward={goForward}
         onNavigate={navigateTo}
+        onOpenToolAction={(action) => openToolWithPayload(action.toolId, action.payload)}
       />
 
       {assistFlags.contextBarEnabled &&
@@ -594,8 +621,12 @@ export function CodexApp({ config }: CodexAppProps) {
         assistEnabled: skillAssistEnabled,
         isAssistOptionEnabled: assistFlags.isOptionEnabled,
         enabledDatasetToggles: resolvedDatasetToggles,
+        toolPayload: activeToolPayload,
         onNavigate: navigateTo,
-        onClose: () => setActiveToolId(null),
+        onClose: () => {
+          setActiveToolPayload(undefined);
+          setActiveToolId(null);
+        },
       })}
 
       {(codexSync.updateAvailable && !codexSync.dismissed) ||

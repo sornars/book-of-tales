@@ -17,6 +17,13 @@ export interface LookupPrefixToggle {
   ariaLabel?: string;
 }
 
+export interface LookupToolAction {
+  toolId: string;
+  payload?: unknown;
+  badge: string;
+  label: string;
+}
+
 export interface DatasetToggleConfig {
   id: string;
   label: string;
@@ -31,6 +38,7 @@ export interface ExtraHeaderToolRenderProps {
   assistEnabled: boolean;
   isAssistOptionEnabled: (optionId: string) => boolean;
   enabledDatasetToggles?: Record<string, boolean>;
+  toolPayload?: unknown;
   onNavigate: (id: string) => void;
   onClose: () => void;
 }
@@ -40,6 +48,10 @@ export interface ExtraHeaderTool {
   label: string;
   ariaLabel?: string;
   icon: ComponentType<{ className?: string }>;
+  isAvailable?: (context: {
+    dataset: TalesDataset;
+    enabledDatasetToggles?: Record<string, boolean>;
+  }) => boolean;
   render: (props: ExtraHeaderToolRenderProps) => ReactNode;
 }
 
@@ -135,6 +147,7 @@ export interface GameConfig {
   renderHomeView?: (props: HomeViewRenderProps) => ReactNode;
   renderRewardItem?: (reward: string, context: RewardItemRenderContext) => ReactNode;
   extraHeaderTools?: ExtraHeaderTool[];
+  resolveLookupAction?: (query: string, dataset: TalesDataset) => LookupToolAction | null;
   datasetToggles?: DatasetToggleConfig[];
   transformDataset?: (
     rawDataset: TalesDataset,

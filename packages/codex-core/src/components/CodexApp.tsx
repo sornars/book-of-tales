@@ -26,7 +26,7 @@ import {
   type CodexOrigin,
 } from '../lib/talesLoader';
 import { normalizeThemeMode } from '../lib/theme';
-import type { GameConfig } from '../types/config';
+import type { EntryNavigationContext, GameConfig } from '../types/config';
 import type {
   BookmarkItem,
   FontScale,
@@ -59,6 +59,8 @@ export function CodexApp({ config }: CodexAppProps) {
     themeMetaColors,
     normalizeEntryId,
     extraHeaderTools = [],
+    readerToggles = [],
+    transformEntry,
     datasetToggles = [],
     transformDataset,
     tableAssist,
@@ -66,6 +68,31 @@ export function CodexApp({ config }: CodexAppProps) {
 
   const [rawDataset, setRawDataset] = useState<TalesDataset>(sampleDataset);
   const [codexOrigin, setCodexOrigin] = useState<CodexOrigin>('sample');
+  const [readerTogglesState, setReaderTogglesState] = useLocalStorage<
+    Record<string, boolean>
+  >(`${storagePrefix}reader-toggles`, {});
+  const resolvedReaderToggles = useMemo(() => {
+    const resolved: Record<string, boolean> = {};
+    for (const toggle of readerToggles) {
+      const stored = readerTogglesState[toggle.id];
+      resolved[toggle.id] =
+        typeof stored === 'boolean' ? stored : Boolean(toggle.defaultEnabled);
+    }
+    return resolved;
+  }, [readerToggles, readerTogglesState]);
+  const handleToggleReaderToggle = useCallback(
+    (toggleId: string) => {
+      const def = readerToggles.find((t) => t.id === toggleId);
+      setReaderTogglesState((prev) => {
+        const current =
+          typeof prev[toggleId] === 'boolean'
+            ? prev[toggleId]
+            : Boolean(def?.defaultEnabled);
+        return { ...prev, [toggleId]: !current };
+      });
+    },
+    [readerToggles, setReaderTogglesState],
+  );
   const [datasetTogglesState, setDatasetTogglesState] = useLocalStorage<
     Record<string, boolean>
   >(`${storagePrefix}dataset-toggles`, {});
@@ -175,6 +202,8 @@ export function CodexApp({ config }: CodexAppProps) {
   const [codexModalOpen, setCodexModalOpen] = useState(false);
   const [activeToolId, setActiveToolId] = useState<string | null>(null);
   const [activeToolPayload, setActiveToolPayload] = useState<unknown>(undefined);
+  const [navigationContext, setNavigationContext] =
+    useState<EntryNavigationContext | null>(null);
 
   const openToolWithPayload = useCallback((toolId: string, payload?: unknown) => {
     setActiveToolId(toolId);
@@ -254,6 +283,7 @@ export function CodexApp({ config }: CodexAppProps) {
 
   useEffect(() => {
     const onPopState = (event: PopStateEvent) => {
+      setNavigationContext(null);
       const state = event.state as { navIndex?: unknown; entryId?: unknown } | null;
       const currentStack = navStackRef.current;
 
@@ -310,6 +340,7 @@ export function CodexApp({ config }: CodexAppProps) {
   );
 
   const goHome = useCallback(() => {
+    setNavigationContext(null);
     const currentStack = navStackRef.current;
     const currentIndex = navIndexRef.current;
     const currentId = currentStack[currentIndex] ?? defaultEntryId;
@@ -330,7 +361,7 @@ export function CodexApp({ config }: CodexAppProps) {
   }, [defaultEntryId]);
 
   const navigateTo = useCallback(
-    (rawId: string) => {
+    (rawId: string, navContext?: EntryNavigationContext | 'preserve') => {
       const nextId = normalizeEntryId(rawId);
       if (!nextId) return;
 
@@ -340,6 +371,10 @@ export function CodexApp({ config }: CodexAppProps) {
           openToolWithPayload(action.toolId, action.payload);
           return;
         }
+      }
+
+      if (navContext !== 'preserve') {
+        setNavigationContext(navContext ?? null);
       }
 
       const currentStack = navStackRef.current;
@@ -449,7 +484,20 @@ export function CodexApp({ config }: CodexAppProps) {
     });
   }, [codexLoadOptions]);
 
-  const activeEntry = getTaleEntry(dataset, activeId);
+  const rawActiveEntry = getTaleEntry(dataset, activeId);
+  const transformedActive = useMemo(() => {
+    if (!rawActiveEntry) {
+      return { entry: undefined, activeBadge: undefined as string | undefined };
+    }
+    if (!transformEntry) {
+      return { entry: rawActiveEntry, activeBadge: undefined as string | undefined };
+    }
+    return transformEntry(rawActiveEntry, {
+      enabledReaderToggles: resolvedReaderToggles,
+      navigationContext,
+    });
+  }, [navigationContext, rawActiveEntry, resolvedReaderToggles, transformEntry]);
+  const activeEntry = transformedActive.entry;
   const activeBookmark = getBookmarkItem(bookmarks, activeId);
   const activeToolCandidate =
     extraHeaderTools.find((tool) => tool.id === activeToolId) ?? null;
@@ -508,7 +556,7 @@ export function CodexApp({ config }: CodexAppProps) {
           dataset,
           activeId,
           availableIds,
-          onNavigate: navigateTo,
+          onNavigate: (id) => navigateTo(id, 'preserve'),
         })}
 
       <main className="mx-auto max-w-3xl px-3 pt-4 sm:px-5 sm:pt-6">
@@ -539,11 +587,13 @@ export function CodexApp({ config }: CodexAppProps) {
             canGoBack={navIndex > 0}
             previousId={previousId}
             onToggleBookmark={toggleBookmark}
-            onNavigate={navigateTo}
+            onNavigate={(id) => navigateTo(id, 'preserve')}
             onBack={goBack}
             onOpenCodexManager={() => setCodexModalOpen(true)}
             onGoHome={config.renderHomeView ? goHome : undefined}
             speech={speech}
+            contextBadge={transformedActive.activeBadge}
+            onClearContextBadge={() => setNavigationContext(null)}
           />
         )}
       </main>
@@ -571,6 +621,9 @@ export function CodexApp({ config }: CodexAppProps) {
         onOpenCodexManager={() => setCodexModalOpen(true)}
         pwaUpdate={pwaUpdate}
         speech={speech}
+        readerToggles={readerToggles}
+        readerToggleValues={resolvedReaderToggles}
+        onToggleReaderToggle={handleToggleReaderToggle}
         datasetToggles={availableDatasetToggles}
         datasetToggleValues={resolvedDatasetToggles}
         onToggleDatasetToggle={handleToggleDatasetToggle}

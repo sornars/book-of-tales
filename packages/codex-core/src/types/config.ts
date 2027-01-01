@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from 'react';
-import type { BookmarkItem, TaleOutcome, TalesDataset } from './tale';
+import type { BookmarkItem, TaleEntry, TaleOutcome, TalesDataset } from './tale';
 
 export interface TextSegment {
   type: 'text' | 'ref' | 'highlight';
@@ -24,6 +24,18 @@ export interface LookupToolAction {
   label: string;
 }
 
+export interface EntryNavigationContext {
+  encounterEntity?: string;
+  encounterLabel?: string;
+}
+
+export interface ReaderToggleConfig {
+  id: string;
+  label: string;
+  description: string;
+  defaultEnabled?: boolean;
+}
+
 export interface DatasetToggleConfig {
   id: string;
   label: string;
@@ -39,7 +51,7 @@ export interface ExtraHeaderToolRenderProps {
   isAssistOptionEnabled: (optionId: string) => boolean;
   enabledDatasetToggles?: Record<string, boolean>;
   toolPayload?: unknown;
-  onNavigate: (id: string) => void;
+  onNavigate: (id: string, context?: EntryNavigationContext) => void;
   onClose: () => void;
 }
 
@@ -148,6 +160,14 @@ export interface GameConfig {
   renderRewardItem?: (reward: string, context: RewardItemRenderContext) => ReactNode;
   extraHeaderTools?: ExtraHeaderTool[];
   resolveLookupAction?: (query: string, dataset: TalesDataset) => LookupToolAction | null;
+  readerToggles?: ReaderToggleConfig[];
+  transformEntry?: (
+    entry: TaleEntry,
+    context: {
+      enabledReaderToggles: Record<string, boolean>;
+      navigationContext?: EntryNavigationContext | null;
+    },
+  ) => { entry: TaleEntry; activeBadge?: string };
   datasetToggles?: DatasetToggleConfig[];
   transformDataset?: (
     rawDataset: TalesDataset,

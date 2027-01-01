@@ -16,6 +16,7 @@ import {
   hasAnniversary40,
 } from './lib/anniversary40';
 import { resolveArabianLookupAction } from './lib/arabianLookup';
+import { applyReplaceOtherToEntry } from './lib/replaceOther';
 import {
   isSoloEntryId,
   normalizeArabianEntryId,
@@ -85,6 +86,29 @@ export const scheherazadeConfig: GameConfig = {
   ],
   transformDataset: (rawDataset, enabledToggles) =>
     applyAnniversary40Overlay(rawDataset, Boolean(enabledToggles.anniversary40)),
+  readerToggles: [
+    {
+      id: 'replace-other',
+      label: 'Replace "the other" with encounter',
+      description:
+        'Substitute "the other" with the encountered character or creature when jumping from Encounters & Matrices.',
+      defaultEnabled: true,
+    },
+  ],
+  transformEntry: (entry, { enabledReaderToggles, navigationContext }) => {
+    const entity = navigationContext?.encounterEntity?.trim();
+    if (!enabledReaderToggles['replace-other'] || !entity) {
+      return { entry };
+    }
+    const { entry: transformed, changed } = applyReplaceOtherToEntry(entry, entity);
+    if (!changed) {
+      return { entry };
+    }
+    return {
+      entry: transformed,
+      activeBadge: `Reading as: ${navigationContext?.encounterLabel || entity}`,
+    };
+  },
   resolveLookupAction: resolveArabianLookupAction,
   extraHeaderTools: [
     {

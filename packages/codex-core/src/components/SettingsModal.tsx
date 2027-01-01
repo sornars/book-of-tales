@@ -7,6 +7,7 @@ import {
   RefreshCw,
   Settings,
   Smartphone,
+  Sparkles,
   Sun,
   Type,
   Volume2,
@@ -20,7 +21,7 @@ import type { SpeechReaderState } from '../hooks/useSpeechReader';
 import { isAssistFeatureEnabled, type AssistOptionsState } from '../lib/assistOptions';
 import { SPEECH_RATE_PRESETS } from '../lib/speech';
 import type { CodexOrigin } from '../lib/talesLoader';
-import type { DatasetToggleConfig } from '../types/config';
+import type { DatasetToggleConfig, ReaderToggleConfig } from '../types/config';
 import type { FontScale, ResolvedTheme, TalesDataset, ThemeMode } from '../types/tale';
 
 interface SettingsModalProps {
@@ -46,6 +47,9 @@ interface SettingsModalProps {
   onOpenCodexManager: () => void;
   pwaUpdate: PwaUpdaterState;
   speech?: SpeechReaderState;
+  readerToggles?: ReaderToggleConfig[];
+  readerToggleValues?: Record<string, boolean>;
+  onToggleReaderToggle?: (toggleId: string) => void;
   datasetToggles?: DatasetToggleConfig[];
   datasetToggleValues?: Record<string, boolean>;
   onToggleDatasetToggle?: (toggleId: string) => void;
@@ -130,6 +134,9 @@ export function SettingsModal({
   onOpenCodexManager,
   pwaUpdate,
   speech,
+  readerToggles,
+  readerToggleValues,
+  onToggleReaderToggle,
   datasetToggles,
   datasetToggleValues,
   onToggleDatasetToggle,
@@ -402,6 +409,43 @@ export function SettingsModal({
                 label="Keep Screen Awake"
               />
             </div>
+
+            {readerToggles &&
+              readerToggles.length > 0 &&
+              onToggleReaderToggle &&
+              readerToggles.map((toggle) => {
+                const checked = Boolean(readerToggleValues?.[toggle.id]);
+                return (
+                  <div
+                    key={toggle.id}
+                    className="flex items-center justify-between gap-3 p-3.5"
+                    style={{ borderColor: 'var(--border-subtle)' }}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <Sparkles
+                          className="h-3.5 w-3.5 shrink-0"
+                          style={{ color: 'var(--accent-primary)' }}
+                        />
+                        <p
+                          className="text-sm font-semibold"
+                          style={{ color: 'var(--text-primary)' }}
+                        >
+                          {toggle.label}
+                        </p>
+                      </div>
+                      <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
+                        {toggle.description}
+                      </p>
+                    </div>
+                    <SettingSwitch
+                      checked={checked}
+                      onToggle={() => onToggleReaderToggle(toggle.id)}
+                      label={toggle.label}
+                    />
+                  </div>
+                );
+              })}
           </section>
 
           {/* Expansions & Editions */}

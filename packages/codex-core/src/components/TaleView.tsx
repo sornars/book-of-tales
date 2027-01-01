@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, FileUp, Loader2, Pause, Play, Square, Volume2 } from 'lucide-react';
+import { ArrowLeft, ChevronRight, FileUp, Loader2, Pause, Play, Sparkles, Square, Volume2, X } from 'lucide-react';
 import { useMemo } from 'react';
 import { useCodexConfig } from '../context/CodexConfigContext';
 import type { SpeechReaderState } from '../hooks/useSpeechReader';
@@ -36,6 +36,8 @@ interface TaleViewProps {
   onOpenCodexManager?: () => void;
   onGoHome?: () => void;
   speech?: SpeechReaderState;
+  contextBadge?: string;
+  onClearContextBadge?: () => void;
 }
 
 const PROSE_SCALE_CLASSES: Record<FontScale, string> = {
@@ -63,6 +65,8 @@ export function TaleView({
   onOpenCodexManager,
   onGoHome,
   speech,
+  contextBadge,
+  onClearContextBadge,
 }: TaleViewProps) {
   const {
     defaultEntryId,
@@ -325,6 +329,37 @@ export function TaleView({
           onToggleBookmark={onToggleBookmark}
           speechButton={speechButton}
         />
+
+        {contextBadge && (
+          <div className="mt-2.5 flex items-center">
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold"
+              style={{
+                backgroundColor: 'var(--accent-gold-soft)',
+                borderColor: 'var(--accent-gold)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <Sparkles
+                className="h-3 w-3 shrink-0"
+                style={{ color: 'var(--accent-primary)' }}
+              />
+              <span>{contextBadge}</span>
+              {onClearContextBadge && (
+                <button
+                  type="button"
+                  onClick={onClearContextBadge}
+                  aria-label="Restore original wording"
+                  title="Restore original wording"
+                  className="ml-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full opacity-75 transition-opacity hover:opacity-100"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              )}
+            </span>
+          </div>
+        )}
 
         {canReadEntry && isEntrySpeechActive && speech && (
           <div

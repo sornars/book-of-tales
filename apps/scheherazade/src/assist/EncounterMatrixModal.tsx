@@ -31,6 +31,7 @@ import {
   type EncounterTable,
   type ReactionMatrix,
 } from '../lib/arabianMatrices';
+import { resolveEncounterEntity } from '../lib/replaceOther';
 
 type ModalTab = 'tables' | 'matrices' | 'rules';
 type TableFilter = 'all' | 'encounter' | 'adjective';
@@ -39,6 +40,7 @@ interface EncounterOrigin {
   tableId: string;
   roll: number;
   label: string;
+  kind: 'encounter' | 'adjective';
 }
 
 interface RollSummary {
@@ -264,7 +266,7 @@ export function EncounterMatrixModal({
     const normalizedMatrix = matrixId.toUpperCase();
     const targetMatrix = extras?.reactionMatrices[normalizedMatrix];
     setSelectedMatrixId(normalizedMatrix);
-    setEncounterOrigin({ tableId: table.id, roll, label });
+    setEncounterOrigin({ tableId: table.id, roll, label, kind: table.kind });
     setRowSearch('');
     setSelectedActionIdx(null);
     setDestinyFace('0');
@@ -289,7 +291,24 @@ export function EncounterMatrixModal({
 
   const handleJump = () => {
     if (!resolvedParagraphId) return;
-    onNavigate(resolvedParagraphId);
+    const resolved =
+      activeMatrix && selectedRow
+        ? resolveEncounterEntity({
+            matrixId: activeMatrix.id,
+            matrixRowLabel: selectedRow.label,
+            encounterOriginLabel: encounterOrigin?.label ?? null,
+            encounterTableKind: encounterOrigin?.kind ?? null,
+          })
+        : null;
+    onNavigate(
+      resolvedParagraphId,
+      resolved
+        ? {
+            encounterEntity: resolved.entity,
+            encounterLabel: resolved.displayLabel,
+          }
+        : undefined,
+    );
     onClose();
   };
 

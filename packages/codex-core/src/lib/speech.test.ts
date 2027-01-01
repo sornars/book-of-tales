@@ -4,6 +4,7 @@ import {
   buildOutcomeSpeechChunks,
   clampSpeechRate,
   cleanTextForSpeech,
+  makeSpeechBlobCacheKey,
   pickPreferredVoice,
   splitIntoSpeechChunks,
 } from './speech';
@@ -98,5 +99,30 @@ describe('speech text & voice helpers', () => {
     expect(pickPreferredVoice(voices, 'en-remote')?.voiceURI).toBe('en-remote');
     expect(pickPreferredVoice(voices, 'missing')?.voiceURI).toBe('en-local');
     expect(pickPreferredVoice([], '')).toBeNull();
+  });
+
+  it('builds collision-free session cache keys for equal-length chunks and clip boundaries', () => {
+    const prefix = 'As you round the market corner, ';
+    const suffix = ' nods once and vanishes into the crowd.';
+
+    const hagChunk = `${prefix}the Hag says she will guide you safely before${suffix}`;
+    const sageChunk = `${prefix}the Sage says he will guide you safely before${suffix}`;
+    expect(hagChunk.length).toBe(sageChunk.length);
+    expect(hagChunk.slice(0, 32)).toBe(sageChunk.slice(0, 32));
+    expect(hagChunk.slice(-32)).toBe(sageChunk.slice(-32));
+    expect(makeSpeechBlobCacheKey('entry:236:c0', hagChunk)).not.toBe(
+      makeSpeechBlobCacheKey('entry:236:c0', sageChunk),
+    );
+
+    const thiefChunk = `${prefix}you offer a quiet greeting to the Thief who${suffix}`;
+    const slaveChunk = `${prefix}you offer a quiet greeting to the Slave who${suffix}`;
+    expect(thiefChunk.length).toBe(slaveChunk.length);
+    expect(makeSpeechBlobCacheKey('entry:236:c0', thiefChunk)).not.toBe(
+      makeSpeechBlobCacheKey('entry:236:c0', slaveChunk),
+    );
+
+    expect(makeSpeechBlobCacheKey('entry:1:c0', 'text')).not.toBe(
+      makeSpeechBlobCacheKey('entry:1:c00', 'text'),
+    );
   });
 });

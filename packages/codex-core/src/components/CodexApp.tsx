@@ -26,7 +26,13 @@ import {
   type CodexOrigin,
 } from '../lib/talesLoader';
 import { normalizeThemeMode } from '../lib/theme';
-import type { EntryNavigationContext, GameConfig } from '../types/config';
+import type {
+  DatasetToggleConfig,
+  EntryNavigationContext,
+  ExtraHeaderTool,
+  GameConfig,
+  ReaderToggleConfig,
+} from '../types/config';
 import type {
   BookmarkItem,
   FontScale,
@@ -47,6 +53,10 @@ interface CodexAppProps {
   config: GameConfig;
 }
 
+const EMPTY_EXTRA_HEADER_TOOLS: ExtraHeaderTool[] = [];
+const EMPTY_READER_TOGGLES: ReaderToggleConfig[] = [];
+const EMPTY_DATASET_TOGGLES: DatasetToggleConfig[] = [];
+
 export function CodexApp({ config }: CodexAppProps) {
   const {
     gameId,
@@ -58,10 +68,10 @@ export function CodexApp({ config }: CodexAppProps) {
     sampleDataset,
     themeMetaColors,
     normalizeEntryId,
-    extraHeaderTools = [],
-    readerToggles = [],
+    extraHeaderTools = EMPTY_EXTRA_HEADER_TOOLS,
+    readerToggles = EMPTY_READER_TOGGLES,
     transformEntry,
-    datasetToggles = [],
+    datasetToggles = EMPTY_DATASET_TOGGLES,
     transformDataset,
     tableAssist,
   } = config;
@@ -471,19 +481,6 @@ export function CodexApp({ config }: CodexAppProps) {
     onSynced: handleCodexImported,
   });
 
-  const speech = useSpeechReader({
-    storagePrefix,
-    syncKey: codexSync.syncKey,
-    resetKey: activeId,
-  });
-
-  const handleCodexCleared = useCallback(() => {
-    loadCodexWithOrigin(codexLoadOptions).then(({ dataset: loaded, origin }) => {
-      setRawDataset(loaded);
-      setCodexOrigin(origin);
-    });
-  }, [codexLoadOptions]);
-
   const rawActiveEntry = getTaleEntry(dataset, activeId);
   const transformedActive = useMemo(() => {
     if (!rawActiveEntry) {
@@ -498,6 +495,20 @@ export function CodexApp({ config }: CodexAppProps) {
     });
   }, [navigationContext, rawActiveEntry, resolvedReaderToggles, transformEntry]);
   const activeEntry = transformedActive.entry;
+
+  const speech = useSpeechReader({
+    storagePrefix,
+    syncKey: codexSync.syncKey,
+    resetKey: activeEntry ?? activeId,
+  });
+
+  const handleCodexCleared = useCallback(() => {
+    loadCodexWithOrigin(codexLoadOptions).then(({ dataset: loaded, origin }) => {
+      setRawDataset(loaded);
+      setCodexOrigin(origin);
+    });
+  }, [codexLoadOptions]);
+
   const activeBookmark = getBookmarkItem(bookmarks, activeId);
   const activeToolCandidate =
     extraHeaderTools.find((tool) => tool.id === activeToolId) ?? null;

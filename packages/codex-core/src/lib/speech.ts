@@ -260,3 +260,10 @@ export function pickPreferredVoice<
   const defaultVoice = voices.find((voice) => voice.default);
   return defaultVoice ?? voices[0];
 }
+
+/**
+ * Builds an exact, collision-free session cache key for a synthesized speech chunk.
+ */
+export function makeSpeechBlobCacheKey(clipId: string, chunkText: string): string {
+  return `${clipId}\0${chunkText}`;
+}

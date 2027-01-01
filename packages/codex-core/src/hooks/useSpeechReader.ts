@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   clampSpeechRate,
+  makeSpeechBlobCacheKey,
   pickPreferredVoice,
   splitIntoSpeechChunks,
 } from '../lib/speech';
@@ -13,7 +14,7 @@ export type ActiveSpeechEngine = 'cloud' | 'device' | null;
 export interface UseSpeechReaderOptions {
   storagePrefix: string;
   syncKey: string;
-  resetKey: string;
+  resetKey: unknown;
 }
 
 export interface SpeechReaderState {
@@ -44,10 +45,6 @@ const MAX_BLOB_CACHE = 40;
 const DEVICE_CHUNK_MAX_CHARS = 220;
 const SILENT_WAV_DATA_URI =
   'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
-
-function makeBlobCacheKey(clipId: string, chunkText: string): string {
-  return `${clipId}:${chunkText.length}:${chunkText.slice(0, 32)}:${chunkText.slice(-32)}`;
-}
 
 function sortVoices(rawVoices: SpeechSynthesisVoice[]): SpeechSynthesisVoice[] {
   return [...rawVoices].sort((a, b) => {
@@ -191,7 +188,7 @@ export function useSpeechReader({
     setErrorMessage(null);
   }, [deviceSpeechSupported, revokeBlobUrl]);
 
-  // Auto-stop narration on entry navigation
+  // Auto-stop narration when the active entry or its rendered text changes
   useEffect(() => {
     stop();
   }, [resetKey, stop]);
@@ -383,7 +380,7 @@ export function useSpeechReader({
 
       const firstClipId = `${sourceId}:c0`;
       const firstCached = blobCacheRef.current.get(
-        makeBlobCacheKey(firstClipId, cleanChunks[0]),
+        makeSpeechBlobCacheKey(firstClipId, cleanChunks[0]),
       );
       if (!firstCached) {
         unlockAudioElement(audio);
@@ -392,7 +389,7 @@ export function useSpeechReader({
       const fetchChunkBlob = (index: number): Promise<Blob> => {
         const clipId = `${sourceId}:c${index}`;
         const chunkText = cleanChunks[index];
-        const cacheKey = makeBlobCacheKey(clipId, chunkText);
+        const cacheKey = makeSpeechBlobCacheKey(clipId, chunkText);
         const cached = blobCacheRef.current.get(cacheKey);
         if (cached) {
           return Promise.resolve(cached);
@@ -455,7 +452,7 @@ export function useSpeechReader({
 
         const clipId = `${sourceId}:c${index}`;
         const chunkText = cleanChunks[index];
-        const cached = blobCacheRef.current.get(makeBlobCacheKey(clipId, chunkText));
+        const cached = blobCacheRef.current.get(makeSpeechBlobCacheKey(clipId, chunkText));
 
         setActiveSourceId(sourceId);
         setActiveEngine('cloud');

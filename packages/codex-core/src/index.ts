@@ -42,6 +42,7 @@ export {
   buildOutcomeSpeechChunks,
   clampSpeechRate,
   cleanTextForSpeech,
+  makeSpeechBlobCacheKey,
   pickPreferredVoice,
   splitIntoSpeechChunks,
   type EntrySpeechInput,

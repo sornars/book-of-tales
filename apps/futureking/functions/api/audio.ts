@@ -8,5 +8,5 @@ export const onRequestPost = (context: AudioFunctionContext) =>
     gameSlug: 'futureking',
     voiceName: 'Charon',
     stylePrompt:
-      'Read this Arthurian chronicle passage aloud in a measured, rich British storyteller voice, steady and atmospheric:',
+      'Read this Arthurian chronicle passage aloud at a slightly quicker, natural British storyteller pace—rich, atmospheric, and fluid, without lingering pauses:',
   });
